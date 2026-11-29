@@ -14,6 +14,7 @@ import { CbsaBadge, StageBadge, StageStepper } from './CustomsBits';
 import { PoaBadge, PoaUpload, canManageAccounts, poaNeedsAction } from './Importers';
 import { CheckCard, ReadPanel, aiApi, canRead } from './DocumentAi';
 import { TariffCard, TariffStatus } from './Tariff';
+import { EntryChecksCard, EntryChecksStatus } from './EntryChecks';
 import { CAD_STATUS, COUNTRIES, CURRENCIES, STAGE_TONE, TRANSPORT_ICONS, TRANSPORT_LABELS, checkContainer, countryName, useCustomsOptions } from './customsMeta';
 
 /** Stages after which a missing POA no longer blocks anything. */
@@ -67,6 +68,7 @@ export default function CustomsTicketDetails() {
     const [data, setData] = useState(null);
     const [error, setError] = useState('');
     const [editSignal, setEditSignal] = useState(0); // "add it in the shipment details" opens the edit form
+    const [entryChecks, setEntryChecks] = useState(null); // { open, problems, checked } from the value and description checks
     const [version, setVersion] = useState(0); // bumps on every reload, so the document check knows it is stale
     const [aiRead, setAiRead] = useState(null); // staff: what the AI read from one document
     const [readingId, setReadingId] = useState(null);
@@ -107,6 +109,8 @@ export default function CustomsTicketDetails() {
 
     const { ticket, shipment, containers, documents, timeline } = data;
     const mode = shipment.transport_mode;
+    // Value and description checks matter until the entry is accounted for.
+    const showEntryChecks = !['accounted', 'invoiced', 'completed', 'cancelled'].includes(ticket.stage);
     /** Scroll to a card (and put the cursor in the message box when asked). */
     const jump = (id, focus) => {
         const el = document.getElementById(id);
@@ -183,7 +187,11 @@ export default function CustomsTicketDetails() {
                     )}
                     <ShipmentCard shipment={shipment} ticket={ticket} canEdit={data.can_edit} options={options} onSaved={load} editSignal={editSignal} />
                     <ContainersCard containers={containers} ticket={ticket} mode={mode} canEdit={data.can_edit} options={options} onSaved={load}
-                        tariffLines={IS_ADMIN && data.ai ? data.ai.tariff_lines : null} onTariff={() => jump('dc-tariff')} />
+                        tariffLines={IS_ADMIN && data.ai ? data.ai.tariff_lines : null} onTariff={() => jump('dc-tariff')}
+                        entryChecks={IS_ADMIN && showEntryChecks ? entryChecks : null} onEntryChecks={() => jump('dc-entry-checks')} />
+                    {IS_ADMIN && showEntryChecks && (
+                        <EntryChecksCard ticket={ticket} refreshKey={version} onSummary={setEntryChecks} />
+                    )}
                     {IS_ADMIN && !['cancelled'].includes(ticket.stage) && (
                         <TariffCard ticket={ticket} shipment={shipment} refreshKey={version} onSaved={load} />
                     )}
@@ -320,7 +328,7 @@ function ShipmentCard({ shipment, ticket, canEdit, options, onSaved, editSignal 
 
 /* -------------------------------------------------------------- containers */
 
-function ContainersCard({ containers, ticket, mode, canEdit, options, onSaved, tariffLines, onTariff }) {
+function ContainersCard({ containers, ticket, mode, canEdit, options, onSaved, tariffLines, onTariff, entryChecks, onEntryChecks }) {
     const { t } = useTranslation();
     const toast = useToast();
     const iso = !mode || mode === 'marine' || mode === 'rail';
@@ -473,6 +481,7 @@ function ContainersCard({ containers, ticket, mode, canEdit, options, onSaved, t
                         ))}
                     </div>
                     <TariffStatus count={tariffLines} onOpen={onTariff} />
+                    <EntryChecksStatus summary={entryChecks} onOpen={onEntryChecks} />
                     <div className="dc-actions end" style={{ marginTop: 14 }}>
                         <Button variant="ghost" onClick={() => setEntry(null)}>{t('common.cancel')}</Button>
                         <Button busy={saving} disabled={!entry.txn.trim() || entry.ids.size === 0} icon="fa-solid fa-check" onClick={saveEntry}>

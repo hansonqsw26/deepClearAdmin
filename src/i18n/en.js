@@ -1032,6 +1032,21 @@ const en = {
         statusNone: 'No HS codes confirmed yet.',
         statusOpen: 'Tariff classification',
     },
+    assistant: {
+        open: 'Ask about my shipments',
+        title: 'Shipment assistant',
+        sub: 'Answers from your own shipments only',
+        hello: 'Hi! Ask me where a shipment is, when the vessel, port or train is expected, whether CBSA has released it, or what we still need from you.',
+        placeholder: 'Ask about your shipments…',
+        send: 'Send',
+        close: 'Close',
+        clear: 'New chat',
+        thinking: 'Checking your shipments…',
+        viewing: 'About {{ref}}',
+        openShipment: 'Open {{ref}}',
+        failed: 'Sorry, I could not answer right now. Please try again, or send us a message on the shipment.',
+        note: 'AI answers can be wrong. ETAs can change. For anything to change on a file, send DeepClear a message on the shipment.',
+    },
 };
 
 export default en;

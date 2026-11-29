@@ -1032,6 +1032,21 @@ const zh = {
         statusNone: '尚未确认 HS 编码。',
         statusOpen: '税则归类',
     },
+    assistant: {
+        open: '问问我的货运',
+        title: '货运助手',
+        sub: '只根据您自己的货运信息回答',
+        hello: '您好！可以问我：货到哪里了、船／港口／火车预计什么时候到、加拿大海关（CBSA）是否已放行，或者我们还需要您提供什么。',
+        placeholder: '输入您的问题…',
+        send: '发送',
+        close: '关闭',
+        clear: '新对话',
+        thinking: '正在查看您的货运…',
+        viewing: '关于 {{ref}}',
+        openShipment: '打开 {{ref}}',
+        failed: '抱歉，暂时无法回答。请稍后再试，或在货运页面给我们留言。',
+        note: 'AI 回答可能有误，预计时间可能变化。如需修改清关单，请在货运页面给 DeepClear 留言。',
+    },
 };
 
 export default zh;

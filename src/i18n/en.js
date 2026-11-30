@@ -72,10 +72,9 @@ const en = {
         search: 'Search here...',
         hi: 'Hi, ',
         logout: 'Logout',
-        rights: 'All Rights Reserved',
-        madeWith: 'Made with',
-        by: 'by Deep Clear',
-        footer: 'Copyright © Designed & Developed by',
+        rights: '© {{year}} DeepClear Inc. All rights reserved.',
+        tagline: 'Customs brokerage for Canadian importers',
+        footer: '© {{year}} DeepClear Inc. · Customs brokerage for Canadian importers',
     },
 
     /** Sidebar entries and header titles, keyed by their English text. */

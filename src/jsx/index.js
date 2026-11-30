@@ -7,6 +7,7 @@ import React, { lazy, Suspense, useContext } from "react";
 import { Routes, Route, Outlet, Navigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 
+import { TRUCKING_ENABLED } from "../config/env";
 import "./index.css";
 import "./chart.css";
 import "./step.css";
@@ -54,10 +55,10 @@ export const appRoutes = [
   { url: "create-client-account", component: <Navigate to="/client-accounts?new=1" replace /> },
   { url: "create-admin-account", component: <Navigate to="/staff-accounts?new=1" replace /> },
 
-  // Truck tickets
-  { url: "create-truck-ticket", component: <CreateTruckTicket /> },
-  { url: "tickets-list", component: <TicketsList /> },
-  { url: "ticket-details", component: <TicketDetails /> },
+  // Truck tickets (hidden unless TRUCKING_ENABLED: old links go to the dashboard)
+  { url: "create-truck-ticket", component: TRUCKING_ENABLED ? <CreateTruckTicket /> : <Navigate to="/dashboard" replace /> },
+  { url: "tickets-list", component: TRUCKING_ENABLED ? <TicketsList /> : <Navigate to="/dashboard" replace /> },
+  { url: "ticket-details", component: TRUCKING_ENABLED ? <TicketDetails /> : <Navigate to="/dashboard" replace /> },
 
   // Customs brokerage tickets
   { url: "create-customs-ticket", component: <CreateCustomsTicket /> },

@@ -2,6 +2,7 @@
  * Home page with live numbers from POST /<role>/dashboard.
  * Admin: workload across all clients. Client: their own shipments.
  */
+import { TRUCKING_ENABLED } from '../../config/env';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -149,12 +150,16 @@ export default function Dashboard() {
                                     <li className="clickable" onClick={go('/quote-list')}>
                                         <span><i className="fa-solid fa-tag dc-muted" /> {t('dash.quotesPriced')}</span><b>{data.quotes.priced}</b>
                                     </li>
-                                    <li className="clickable" onClick={go('/tickets-list')}>
-                                        <span><i className="fa-solid fa-truck-fast dc-muted" /> {t('dash.trucksPending')}</span><b>{data.trucking.pending_pickup}</b>
-                                    </li>
-                                    <li className="clickable" onClick={go('/tickets-list')}>
-                                        <span><i className="fa-solid fa-route dc-muted" /> {t('dash.trucksTransit')}</span><b>{data.trucking.in_transit}</b>
-                                    </li>
+                                    {TRUCKING_ENABLED && data.trucking && (
+                                        <>
+                                            <li className="clickable" onClick={go('/tickets-list')}>
+                                                <span><i className="fa-solid fa-truck-fast dc-muted" /> {t('dash.trucksPending')}</span><b>{data.trucking.pending_pickup}</b>
+                                            </li>
+                                            <li className="clickable" onClick={go('/tickets-list')}>
+                                                <span><i className="fa-solid fa-route dc-muted" /> {t('dash.trucksTransit')}</span><b>{data.trucking.in_transit}</b>
+                                            </li>
+                                        </>
+                                    )}
                                 </ul>
                             </Card>
                         </div>

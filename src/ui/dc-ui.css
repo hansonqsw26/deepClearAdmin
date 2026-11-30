@@ -175,6 +175,21 @@
 .dc-search { position: relative; flex: 1 1 260px; }
 .dc-search i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--dc-muted); font-size: 14px; }
 .dc-search .dc-input { padding-left: 36px; }
+.dc-toolbar-selects { display: flex; flex-wrap: wrap; gap: 10px; flex: 1 1 420px; }
+.dc-select-wrap { display: flex; flex-direction: column; gap: 3px; flex: 1 1 130px; min-width: 0; }
+.dc-select-wrap .dc-input { min-height: 38px; padding: 7px 10px; }
+.dc-input.dc-input-sm, .dc-page select.dc-input.dc-input-sm { min-height: 34px; padding: 5px 8px; font-size: 13px; }
+.dc-assign { display: inline-block; min-width: 120px; max-width: 170px; }
+.dc-eta-line { white-space: nowrap; }
+.dc-assign-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--dc-line); }
+.dc-assign-row .dc-assign { min-width: 200px; max-width: 280px; }
+@media (max-width: 760px) {
+  .dc-toolbar-selects { flex-basis: 100%; }
+  .dc-select-wrap { flex: 1 1 calc(50% - 5px); }
+  .dc-select-wrap .dc-input { font-size: 16px; }
+  .dc-assign { min-width: 0; max-width: 60%; }
+  .dc-assign .dc-input { font-size: 16px; }
+}
 .dc-chips { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 16px 0; }
 .dc-chip { border: 1px solid var(--dc-line); background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; cursor: pointer; color: var(--dc-ink-2); display: inline-flex; gap: 6px; align-items: center; }
 .dc-chip.active { background: var(--dc-ink); border-color: var(--dc-ink); color: #fff; }

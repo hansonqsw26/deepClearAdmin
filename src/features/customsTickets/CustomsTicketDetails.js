@@ -17,6 +17,7 @@ import { AssigneePicker, canAssign } from './Assignee';
 import { CheckCard, ReadPanel, aiApi, canRead } from './DocumentAi';
 import { TariffCard, TariffStatus } from './Tariff';
 import { EntryChecksCard, EntryChecksStatus } from './EntryChecks';
+import { CadScanPanel, cadApi, canReadCad } from './CadTransactions';
 import { CAD_STATUS, COUNTRIES, CURRENCIES, STAGE_TONE, TRANSPORT_ICONS, TRANSPORT_LABELS, checkContainer, countryName, portName, useCustomsOptions } from './customsMeta';
 
 /** Stages after which a missing POA no longer blocks anything. */
@@ -75,6 +76,9 @@ export default function CustomsTicketDetails() {
     const [version, setVersion] = useState(0); // bumps on every reload, so the document check knows it is stale
     const [aiRead, setAiRead] = useState(null); // staff: what the AI read from one document
     const [readingId, setReadingId] = useState(null);
+    const [cadScan, setCadScan] = useState(null); // staff: transaction numbers read from a CAD
+    const [cadReadingId, setCadReadingId] = useState(null);
+    const [entrySignal, setEntrySignal] = useState(0); // opens the customs-entry panel
 
     const load = useCallback(() => {
         customsApi.get(mainId).then((d) => { setData(d); setVersion((n) => n + 1); }).catch((e) => setError(e.message));
@@ -92,6 +96,23 @@ export default function CustomsTicketDetails() {
             toast.error(e.message);
         } finally {
             setReadingId(null);
+        }
+    };
+
+    const showCadScan = (scan) => {
+        setCadScan(scan);
+        setTimeout(() => { const el = document.getElementById('dc-cad-scan'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+    };
+    /** Staff: read the transaction numbers in one uploaded CAD (saves nothing). */
+    const readCad = async (fileId, scroll = true) => {
+        setCadReadingId(fileId);
+        try {
+            const r = await cadApi.read(mainId, fileId);
+            if (scroll) showCadScan(r); else setCadScan(r);
+        } catch (e) {
+            toast.error(e.message);
+        } finally {
+            setCadReadingId(null);
         }
     };
 
@@ -200,10 +221,17 @@ export default function CustomsTicketDetails() {
                             onClose={() => setAiRead(null)}
                             onApplied={() => { setAiRead(null); load(); }} />
                     )}
+                    {IS_ADMIN && cadScan && (
+                        <CadScanPanel scan={cadScan} ticket={ticket} containers={containers} busy={cadReadingId === cadScan.file_id}
+                            onClose={() => setCadScan(null)}
+                            onEnterManually={() => { setEntrySignal((n) => n + 1); jump('dc-containers'); }}
+                            onSaved={() => { load(); readCad(cadScan.file_id, false); }} />
+                    )}
                     <ShipmentCard shipment={shipment} ticket={ticket} canEdit={data.can_edit} options={options} onSaved={load} editSignal={editSignal} />
                     <ContainersCard containers={containers} ticket={ticket} mode={mode} canEdit={data.can_edit} options={options} onSaved={load}
                         tariffLines={IS_ADMIN && data.ai ? data.ai.tariff_lines : null} onTariff={() => jump('dc-tariff')}
-                        entryChecks={IS_ADMIN && showEntryChecks ? entryChecks : null} onEntryChecks={() => jump('dc-entry-checks')} />
+                        entryChecks={IS_ADMIN && showEntryChecks ? entryChecks : null} onEntryChecks={() => jump('dc-entry-checks')}
+                        entrySignal={entrySignal} />
                     {IS_ADMIN && showEntryChecks && (
                         <EntryChecksCard ticket={ticket} refreshKey={version} onSummary={setEntryChecks} />
                     )}
@@ -212,7 +240,8 @@ export default function CustomsTicketDetails() {
                         <TariffCard ticket={ticket} shipment={shipment} refreshKey={version} onSaved={load} />
                     )}
                     <DocumentsCard documents={documents} ticket={ticket} containers={containers} onSaved={load}
-                        ai={data.ai} readingId={readingId} onRead={readDocument} />
+                        ai={data.ai} readingId={readingId} onRead={readDocument}
+                        cadReadingId={cadReadingId} onReadCad={(f) => readCad(f.file_id)} onCadUploaded={showCadScan} />
                 </div>
                 <div>
                     <NeedsCard readiness={data.readiness} ticket={ticket} canEdit={data.can_edit}
@@ -347,7 +376,7 @@ function ShipmentCard({ shipment, ticket, canEdit, options, onSaved, editSignal 
 
 /* -------------------------------------------------------------- containers */
 
-function ContainersCard({ containers, ticket, mode, canEdit, options, onSaved, tariffLines, onTariff, entryChecks, onEntryChecks }) {
+function ContainersCard({ containers, ticket, mode, canEdit, options, onSaved, tariffLines, onTariff, entryChecks, onEntryChecks, entrySignal }) {
     const { t } = useTranslation();
     const toast = useToast();
     const iso = !mode || mode === 'marine' || mode === 'rail';
@@ -422,6 +451,10 @@ function ContainersCard({ containers, ticket, mode, canEdit, options, onSaved, t
         if (ids.has(id)) ids.delete(id); else ids.add(id);
         return { ...e, ids };
     });
+    // "Enter it yourself" from the CAD panel (nothing could be read from the PDF).
+    useEffect(() => {
+        if (entrySignal && IS_ADMIN && containers.length) openEntry();
+    }, [entrySignal]); // eslint-disable-line react-hooks/exhaustive-deps
     const saveEntry = async () => {
         setSaving(true);
         try {
@@ -461,6 +494,7 @@ function ContainersCard({ containers, ticket, mode, canEdit, options, onSaved, t
 
     return (
         <Card
+            id="dc-containers"
             title={iso ? t('details.containers', { count: containers.length }) : t('details.units', { count: containers.length })}
             sub={t('details.containersSub')}
             tight
@@ -658,7 +692,7 @@ function EtaList({ c }) {
 
 /* --------------------------------------------------------------- documents */
 
-function DocumentsCard({ documents, ticket, onSaved, ai, readingId, onRead }) {
+function DocumentsCard({ documents, ticket, onSaved, ai, readingId, onRead, cadReadingId, onReadCad, onCadUploaded }) {
     const { t } = useTranslation();
     const toast = useToast();
     const [busyType, setBusyType] = useState(null);
@@ -669,9 +703,15 @@ function DocumentsCard({ documents, ticket, onSaved, ai, readingId, onRead }) {
     const upload = async (type, files) => {
         setBusyType(type);
         try {
-            for (const f of files) await customsApi.upload(ticket.cb_id, type, f);
+            let cadScan = null;
+            for (const f of files) {
+                // eslint-disable-next-line no-await-in-loop
+                const r = await customsApi.upload(ticket.cb_id, type, f);
+                if (r && r.cad_scan) cadScan = r.cad_scan; // staff CAD upload: what was read from it
+            }
             toast.success(files.length > 1 ? t('details.filesUploaded', { count: files.length }) : t('details.fileUploaded'));
             onSaved();
+            if (cadScan && IS_ADMIN && onCadUploaded) onCadUploaded(cadScan);
         } catch (e) {
             toast.error(e.message);
         } finally {
@@ -724,6 +764,13 @@ function DocumentsCard({ documents, ticket, onSaved, ai, readingId, onRead }) {
                                                 readingId === f.file_id ? <span className="dc-small dc-muted"><span className="dc-spinner" style={{ width: 12, height: 12, borderWidth: 2 }} /> {t('ai.reading')}</span> : (
                                                     <button type="button" className="dc-link" onClick={() => onRead(f)} data-testid={`ai-read-${f.file_id}`}>
                                                         <i className="fa-solid fa-wand-magic-sparkles" /> {(ai.read_file_ids || []).includes(f.file_id) ? t('ai.readDone') : t('ai.read')}
+                                                    </button>
+                                                )
+                                            )}
+                                            {IS_ADMIN && onReadCad && canReadCad(d.key, f) && (
+                                                cadReadingId === f.file_id ? <span className="dc-small dc-muted"><span className="dc-spinner" style={{ width: 12, height: 12, borderWidth: 2 }} /> {t('cadTxn.reading')}</span> : (
+                                                    <button type="button" className="dc-link" onClick={() => onReadCad(f)} data-testid={`cad-read-${f.file_id}`}>
+                                                        <i className="fa-solid fa-hashtag" /> {t('cadTxn.readLink')}
                                                     </button>
                                                 )
                                             )}

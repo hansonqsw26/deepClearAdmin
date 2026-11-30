@@ -1,23 +1,40 @@
 /**
  * New customs shipment, short form. Only what opens the file is asked for:
  * how it ships, the importer, the B/L (or CCN) and the container numbers.
- * Documents are optional here: drop them all at once and each gets a type.
+ * Documents are optional here: one slot each for the commercial invoice, the
+ * packing list and the bill of lading, plus "Other" for anything else.
+ * Ocean shipments say where they are going; going past Vancouver means rail,
+ * so the client can name the railway (CN / CPKC) and the rail ETA is tracked.
  * Routing details sit behind "More details"; everything else (shipper, goods,
  * value, POA, transaction number) is collected on the shipment page when the
  * work needs it. The filing itself is done in Candata.
  * Admins pick the client and may also enter the transaction number.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { docName } from '../../i18n';
-import { Badge, Button, Card, DropZone, Field, Page, useToast } from '../../ui/components';
+import { Button, Card, DropZone, Field, Page, useToast } from '../../ui/components';
 import { customsApi, importersApi, IS_ADMIN } from './customs.api';
 import { PoaBadge, canManageAccounts, poaNeedsAction } from './Importers';
 import { COUNTRIES, TRANSPORT_ICONS, TRANSPORT_LABELS, checkContainer, countryName, useCustomsOptions } from './customsMeta';
 
 const ISO_MODES = ['marine', 'rail'];
 const CORE_DOCS = ['commercial invoice', 'packing list', 'bill of lading'];
+const CORE_ICONS = { 'commercial invoice': 'fa-solid fa-file-invoice-dollar', 'packing list': 'fa-solid fa-boxes-stacked', 'bill of lading': 'fa-solid fa-file-contract' };
+
+/** Where an ocean container goes. Vancouver is local delivery; the rest go inland by rail. */
+export const DESTINATIONS = [
+    { key: 'vancouver', value: 'Vancouver, BC' },
+    { key: 'toronto', value: 'Toronto, ON' },
+    { key: 'montreal', value: 'Montreal, QC' },
+    { key: 'calgary', value: 'Calgary, AB' },
+    { key: 'edmonton', value: 'Edmonton, AB' },
+    { key: 'winnipeg', value: 'Winnipeg, MB' },
+];
+export const RAILWAYS = ['CN', 'CPKC'];
+/** True when an ocean container goes past the port by train (anything but Vancouver). */
+export const goesByRail = (destination) => !!String(destination || '').trim() && !/^vancouver\b/i.test(String(destination).trim());
 
 const INITIAL = {
     transport_mode: 'marine', bill_of_lading: '', cargo_control_number: '', carrier_name: '', vessel_name: '',
@@ -58,6 +75,95 @@ export function parseContainers(text) {
     return { numbers, bad };
 }
 
+const normalize = (v) => String(v || '').toUpperCase().replace(/[\s-]/g, '');
+
+/**
+ * Container numbers, one row each. Enter adds a row, pasting several numbers
+ * (from a B/L, a spreadsheet column, an email) fills one row per number, and
+ * each row shows at once whether the number looks right.
+ */
+function ContainerRows({ rows, setRows, error, onEdit }) {
+    const { t } = useTranslation();
+    const refs = useRef([]);
+    const focusRow = useRef(null);
+    useEffect(() => {
+        if (focusRow.current === null) return;
+        const el = refs.current[focusRow.current];
+        if (el) el.focus();
+        focusRow.current = null;
+    });
+
+    const seen = {};
+    const numbers = rows.map(normalize);
+    const update = (next, focus) => { setRows(next.length ? next : ['']); if (focus !== undefined) focusRow.current = focus; onEdit(); };
+    const change = (i, v) => update(rows.map((r, j) => (j === i ? v.toUpperCase() : r)));
+    const remove = (i) => update(rows.filter((_, j) => j !== i), Math.max(0, i - 1));
+    const add = (after = rows.length - 1) => {
+        // An empty last row is already there for the next number.
+        if (after === rows.length - 1 && !rows[after].trim()) { if (refs.current[after]) refs.current[after].focus(); return; }
+        update([...rows.slice(0, after + 1), '', ...rows.slice(after + 1)], after + 1);
+    };
+    const paste = (i) => (e) => {
+        const text = e.clipboardData.getData('text');
+        const { numbers: found } = parseContainers(text);
+        if (found.length < 2 && !/[\n,;]/.test(text.trim())) return; // one number: let the input take it
+        e.preventDefault();
+        const before = rows.slice(0, i);
+        const current = rows[i].trim() ? [rows[i]] : [];
+        const after = rows.slice(i + 1);
+        const have = [...before, ...current, ...after].map(normalize);
+        const fresh = found.filter((n) => !have.includes(n));
+        update([...before, ...current, ...fresh, ...after], Math.max(0, before.length + current.length + fresh.length - 1));
+        const { bad } = parseContainers(text);
+        if (bad.length) onEdit(t('create.err.notContainers', { list: bad.slice(0, 3).join(', ') }));
+    };
+
+    const filled = numbers.filter(Boolean);
+    return (
+        <div className={`dc-field dc-span-2 ${error ? 'has-error' : ''}`} data-testid="container-rows">
+            <label htmlFor="container-0">{t('create.containerNumbers')} <span className="req">*</span></label>
+            <div className="dc-crow-list">
+                {rows.map((r, i) => {
+                    const n = numbers[i];
+                    const dup = n && seen[n];
+                    if (n) seen[n] = true;
+                    const check = dup ? { error: t('create.containerTwice') } : checkContainer(n);
+                    const tone = !n ? '' : check.error ? 'red' : check.warning ? 'amber' : 'green';
+                    return (
+                        <div key={i} className="dc-crow">
+                            <span className="dc-crow-n">{i + 1}</span>
+                            <div style={{ flex: '1 1 auto', minWidth: 0 }}>
+                                <div className={`dc-crow-box ${tone}`}>
+                                    <input id={`container-${i}`} ref={(el) => { refs.current[i] = el; }} className="dc-input dc-input-upper dc-mono"
+                                        name={`container_${i}`} aria-label={`${t('create.containerNumbers')} ${i + 1}`} autoComplete="off" autoCapitalize="characters"
+                                        spellCheck={false} maxLength={16} value={r} placeholder={i === 0 ? 'MSCU1234566' : ''}
+                                        onChange={(e) => change(i, e.target.value)} onPaste={paste(i)}
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter') { e.preventDefault(); add(i); }
+                                            if (e.key === 'Backspace' && !r && rows.length > 1) { e.preventDefault(); remove(i); }
+                                        }} />
+                                    {tone && <i className={`dc-crow-icon ${tone === 'green' ? 'fa-solid fa-circle-check' : tone === 'amber' ? 'fa-solid fa-triangle-exclamation' : 'fa-solid fa-circle-xmark'}`} />}
+                                </div>
+                                {n && (check.error || check.warning) && <div className={`dc-small dc-crow-msg ${tone}`}>{check.error || check.warning}</div>}
+                            </div>
+                            {rows.length > 1 && (
+                                <button type="button" className="dc-crow-x" aria-label={t('create.removeContainer', { n: i + 1 })} onClick={() => remove(i)}>
+                                    <i className="fa-solid fa-xmark" />
+                                </button>
+                            )}
+                        </div>
+                    );
+                })}
+            </div>
+            <div className="dc-crow-foot">
+                <Button variant="secondary" size="sm" icon="fa-solid fa-plus" onClick={() => add()}>{t('create.addContainer')}</Button>
+                {filled.length > 0 && <span className="dc-small dc-muted">{t('create.containersFound', { count: new Set(filled).size })}</span>}
+            </div>
+            {error ? <div className="dc-error">{error}</div> : <div className="dc-hint">{t('create.containerRowsHint')}</div>}
+        </div>
+    );
+}
+
 export default function CreateCustomsTicket() {
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -66,10 +172,12 @@ export default function CreateCustomsTicket() {
     const [clients, setClients] = useState([]);
     const [clientId, setClientId] = useState('');
     const [shipment, setShipment] = useState(INITIAL);
-    const [containerText, setContainerText] = useState('');
+    const [containerRows, setContainerRows] = useState(['']);
     const [unit, setUnit] = useState(''); // air / truck: ULD or trailer number
     const [eta, setEta] = useState('');
     const [destination, setDestination] = useState('');
+    const [destKey, setDestKey] = useState(''); // marine: a DESTINATIONS key, 'other' or ''
+    const [railCarrier, setRailCarrier] = useState(''); // marine past Vancouver: CN / CPKC / '' (not sure)
     const [txn, setTxn] = useState(''); // admin: one customs entry for every container
     const [note, setNote] = useState('');
     const [files, setFiles] = useState([]); // [{ file, type }]
@@ -82,7 +190,15 @@ export default function CreateCustomsTicket() {
 
     const mode = shipment.transport_mode;
     const iso = ISO_MODES.includes(mode);
-    const parsed = parseContainers(containerText);
+    const containerNumbers = [...new Set(containerRows.map(normalize).filter(Boolean))];
+    const marine = mode === 'marine';
+    const finalDestination = marine && destKey && destKey !== 'other' ? DESTINATIONS.find((d) => d.key === destKey).value : destination.trim();
+    const byRail = marine && goesByRail(finalDestination);
+    const pickDestination = (key) => {
+        setDestKey(key);
+        if (key !== 'other') setDestination('');
+        if (key === 'vancouver') setRailCarrier('');
+    };
 
     useEffect(() => {
         if (!IS_ADMIN) return;
@@ -135,13 +251,13 @@ export default function CreateCustomsTicket() {
         setErrors((x) => ({ ...x, [field]: undefined, ...(field === 'cargo_control_number' ? { bill_of_lading: undefined } : {}) }));
     };
 
-    const addFiles = (list) => setFiles((current) => {
-        const next = [...current];
-        for (const file of list) next.push({ file, type: guessDocType(file.name, next.map((f) => f.type)) });
-        return next;
-    });
-    const docTypes = options ? options.document_types.filter((d) => d.requirement !== 'broker') : [];
-    const missingCore = CORE_DOCS.filter((k) => !files.some((f) => f.type === k));
+    // Files dropped on a slot take that slot's type; "Other" files get a type from the name.
+    const addFiles = (type) => (list) => setFiles((current) => [
+        ...current,
+        ...Array.from(list).map((file) => ({ file, type: type || guessDocType(file.name, CORE_DOCS), slot: type || 'other' })),
+    ]);
+    const removeFile = (file) => setFiles((x) => x.filter((f) => f !== file));
+    const otherTypes = options ? options.document_types.filter((d) => d.requirement !== 'broker' && !CORE_DOCS.includes(d.key)) : [];
 
     function validate() {
         const e = {};
@@ -150,10 +266,11 @@ export default function CreateCustomsTicket() {
         if (shipment.importer_bn && !/^\d{9}RM\d{4}$/i.test(shipment.importer_bn.replace(/\s/g, ''))) e.importer_bn = t('create.err.bn');
         if (shipment.cargo_control_number && !/^[A-Z0-9]{4}[A-Z0-9-]{1,21}$/i.test(shipment.cargo_control_number.trim())) e.cargo_control_number = t('create.err.ccn');
         if (iso) {
-            if (parsed.bad.length) e.containers = t('create.err.notContainers', { list: parsed.bad.slice(0, 3).join(', ') });
-            else if (!parsed.numbers.length) e.containers = t('create.err.containers');
+            const typed = containerRows.map(normalize).filter(Boolean);
+            if (!typed.length) e.containers = t('create.err.containers');
+            else if (typed.length !== containerNumbers.length) e.containers = t('create.err.containersTwice');
             else {
-                const wrong = parsed.numbers.find((n) => checkContainer(n).error);
+                const wrong = containerNumbers.find((n) => checkContainer(n).error);
                 if (wrong) e.containers = `${wrong}: ${checkContainer(wrong).error}`;
             }
         }
@@ -177,14 +294,15 @@ export default function CreateCustomsTicket() {
         setSaving(true);
         try {
             setProgress(t('create.creating'));
-            const numbers = iso ? parsed.numbers : [unit.trim()];
+            const numbers = iso ? containerNumbers : [unit.trim()];
             const body = {
                 note: note || undefined,
                 shipment: { ...shipment, importer_id: importers && importers.length ? (importerId ? Number(importerId) : null) : undefined },
                 containers: numbers.map((n) => ({
                     container_number: n,
                     eta: eta ? eta.replace('T', ' ') : undefined,
-                    destination: destination || undefined,
+                    destination: finalDestination || undefined,
+                    ...(byRail && railCarrier ? { rail_carrier: railCarrier } : {}),
                     ...(IS_ADMIN && txn ? { transaction_number: txn } : {}),
                 })),
             };
@@ -287,28 +405,53 @@ export default function CreateCustomsTicket() {
                                 <Field label={t('field.ccn')} name="cargo_control_number" upper value={shipment.cargo_control_number}
                                     onChange={set('cargo_control_number')} error={err('cargo_control_number')} hint={t('create.ccnLater')} />
                                 {iso ? (
-                                    <Field label={t('create.containerNumbers')} required name="containers" className="dc-span-2" error={err('containers')}
-                                        hint={t('create.containerNumbersHint')}>
-                                        <textarea id="containers" name="containers" className="dc-input dc-input-upper dc-mono" rows={2} value={containerText}
-                                            placeholder="MSCU1234566  TGHU7654321"
-                                            onChange={(e) => { setContainerText(e.target.value); setErrors((x) => ({ ...x, containers: undefined })); }} />
-                                    </Field>
+                                    <ContainerRows rows={containerRows} setRows={setContainerRows} error={err('containers')}
+                                        onEdit={(msg) => setErrors((x) => ({ ...x, containers: msg || undefined }))} />
                                 ) : (
                                     <Field label={mode === 'air' ? t('field.uld') : t('create.trailer')} name="unit" upper value={unit}
                                         onChange={(e) => setUnit(e.target.value)} hint={t('create.unitOptional')} />
                                 )}
                             </div>
-                            {iso && parsed.numbers.length > 0 && (
-                                <div className="dc-chips" style={{ padding: '8px 0 0' }} data-testid="container-chips">
-                                    {parsed.numbers.map((n) => {
-                                        const check = checkContainer(n);
-                                        return (
-                                            <Badge key={n} tone={check.error ? 'red' : check.warning ? 'amber' : 'teal'} title={check.error || check.warning}>
-                                                <span className="dc-mono">{n}</span>
-                                            </Badge>
-                                        );
-                                    })}
-                                    <span className="dc-small dc-muted" style={{ alignSelf: 'center' }}>{t('create.containersFound', { count: parsed.numbers.length })}</span>
+
+                            {marine && (
+                                <div className="dc-field" style={{ marginTop: 16, marginBottom: 0 }} data-testid="destination">
+                                    <label>{t('create.destination')}</label>
+                                    <div className="dc-chips" style={{ padding: 0 }}>
+                                        {DESTINATIONS.map((d) => (
+                                            <button key={d.key} type="button" className={`dc-chip ${destKey === d.key ? 'active' : ''}`} aria-pressed={destKey === d.key}
+                                                onClick={() => pickDestination(destKey === d.key ? '' : d.key)}>
+                                                {d.key === 'vancouver' && <i className="fa-solid fa-anchor" />} {t(`create.dest.${d.key}`)}
+                                            </button>
+                                        ))}
+                                        <button type="button" className={`dc-chip ${destKey === 'other' ? 'active' : ''}`} aria-pressed={destKey === 'other'}
+                                            onClick={() => pickDestination(destKey === 'other' ? '' : 'other')}>
+                                            {t('create.dest.other')}
+                                        </button>
+                                    </div>
+                                    {destKey === 'other' && (
+                                        <input className="dc-input" style={{ marginTop: 8 }} name="destination" aria-label={t('create.destination')} maxLength={100}
+                                            value={destination} onChange={(e) => setDestination(e.target.value)} placeholder={t('create.destOtherPlaceholder')} />
+                                    )}
+                                    <div className="dc-hint">{destKey === 'vancouver' ? t('create.destLocal') : t('create.destHint')}</div>
+
+                                    {byRail && (
+                                        <div style={{ marginTop: 12 }} data-testid="railway">
+                                            <label>{t('create.railway')}</label>
+                                            <div className="dc-chips" style={{ padding: 0 }}>
+                                                {RAILWAYS.map((r) => (
+                                                    <button key={r} type="button" className={`dc-chip ${railCarrier === r ? 'active' : ''}`} aria-pressed={railCarrier === r}
+                                                        onClick={() => setRailCarrier(railCarrier === r ? '' : r)}>
+                                                        <i className="fa-solid fa-train" /> {r}
+                                                    </button>
+                                                ))}
+                                                <button type="button" className={`dc-chip ${railCarrier === '' ? 'active' : ''}`} aria-pressed={railCarrier === ''}
+                                                    onClick={() => setRailCarrier('')}>
+                                                    {t('common.notSure')}
+                                                </button>
+                                            </div>
+                                            <div className="dc-hint">{t('create.railwayHint')}</div>
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </Card>
@@ -324,7 +467,9 @@ export default function CreateCustomsTicket() {
                                     <Field label={t('field.voyage')} name="voyage_number" value={shipment.voyage_number} onChange={set('voyage_number')} />
                                     <Field label={t('field.poe')} name="port_of_entry" value={shipment.port_of_entry} onChange={set('port_of_entry')} placeholder={t('field.poePlaceholder')} />
                                     <Field label={t('field.eta')} name="eta" type="datetime-local" value={eta} onChange={(e) => setEta(e.target.value)} />
-                                    <Field label={t('field.destination')} name="destination" value={destination} onChange={(e) => setDestination(e.target.value)} placeholder={t('field.destinationPlaceholder')} />
+                                    {!marine && (
+                                        <Field label={t('field.destination')} name="destination" value={destination} onChange={(e) => setDestination(e.target.value)} placeholder={t('field.destinationPlaceholder')} />
+                                    )}
                                     <Field label={t('field.origin')} name="origin_country" as="select" value={shipment.origin_country} onChange={set('origin_country')}
                                         options={[{ value: '', label: t('common.notSure') }, ...COUNTRIES.map(([c]) => ({ value: c, label: `${countryName(c)} (${c})` }))]} />
                                     {IS_ADMIN && (
@@ -341,26 +486,39 @@ export default function CreateCustomsTicket() {
                     </div>
 
                     <div>
-                        <Card title={t('create.documents')} sub={t('create.docsQuickSub')}>
-                            {files.map((f, i) => (
-                                <div key={`${f.file.name}${i}`} className="dc-doc-file" style={{ marginBottom: 8, alignItems: 'center', gap: 8 }}>
-                                    <i className="fa-regular fa-file-lines dc-muted" />
-                                    <span className="dc-truncate" style={{ color: 'var(--dc-ink)', flex: '1 1 auto' }}>{f.file.name}</span>
-                                    <select className="dc-input" aria-label={t('create.docType')} style={{ width: 'auto', maxWidth: 170, padding: '4px 8px', height: 'auto' }}
-                                        value={f.type} onChange={(e) => setFiles((x) => x.map((y, j) => (j === i ? { ...y, type: e.target.value } : y)))}>
-                                        {docTypes.map((d) => <option key={d.key} value={d.key}>{docName(d.key)}</option>)}
-                                    </select>
-                                    <button type="button" className="dc-link" onClick={() => setFiles((x) => x.filter((_, j) => j !== i))}>{t('common.removeLink')}</button>
-                                </div>
-                            ))}
-                            <DropZone label={files.length ? t('create.dropMore') : t('create.dropAll')} onFiles={addFiles} />
-                            <div className="dc-chips" style={{ padding: '10px 0 0' }}>
-                                {CORE_DOCS.map((k) => (
-                                    <Badge key={k} tone={missingCore.includes(k) ? 'gray' : 'green'} plain>
-                                        <i className={missingCore.includes(k) ? 'fa-regular fa-circle' : 'fa-solid fa-check'} /> {docName(k)}
-                                    </Badge>
-                                ))}
-                            </div>
+                        <Card title={t('create.documents')} sub={t('create.docsSlotsSub')} tight>
+                            {[...CORE_DOCS, 'other'].map((slot) => {
+                                const mine = files.filter((f) => f.slot === slot);
+                                const core = slot !== 'other';
+                                const done = mine.length > 0;
+                                return (
+                                    <div key={slot} className="dc-doc" data-testid={`doc-slot-${slot.replace(/ /g, '-')}`}>
+                                        <div className={`dc-doc-icon ${done ? 'dc-tone-green' : 'dc-tone-gray'}`}>
+                                            <i className={done ? 'fa-solid fa-check' : core ? CORE_ICONS[slot] : 'fa-regular fa-folder-open'} />
+                                        </div>
+                                        <div className="dc-doc-main">
+                                            <div className="dc-strong">{core ? docName(slot) : t('create.otherDocs')}</div>
+                                            <div className="dc-small dc-muted">{core ? t('create.docOptional') : t('create.otherDocsHint')}</div>
+                                            {mine.map((f, i) => (
+                                                <div key={`${f.file.name}${i}`} className="dc-doc-file" style={{ marginTop: 6, alignItems: 'center', gap: 8, flexWrap: core ? 'nowrap' : 'wrap' }}>
+                                                    <i className="fa-regular fa-file-lines dc-muted" />
+                                                    <span className="dc-truncate" style={{ color: 'var(--dc-ink)', flex: core ? '1 1 auto' : '1 1 calc(100% - 30px)' }}>{f.file.name}</span>
+                                                    {!core && (
+                                                        <select className="dc-input" aria-label={t('create.docType')} style={{ width: 'auto', maxWidth: 150, padding: '4px 8px', height: 'auto' }}
+                                                            value={f.type} onChange={(e) => setFiles((x) => x.map((y) => (y === f ? { ...y, type: e.target.value } : y)))}>
+                                                            {[...CORE_DOCS.map((key) => ({ key })), ...otherTypes].map((d) => <option key={d.key} value={d.key}>{docName(d.key)}</option>)}
+                                                        </select>
+                                                    )}
+                                                    <button type="button" className="dc-link" onClick={() => removeFile(f)}>{t('common.removeLink')}</button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                        <div className="dc-doc-side">
+                                            <DropZone compact label={done ? t('create.addAnother') : t('create.chooseFile')} onFiles={addFiles(core ? slot : null)} />
+                                        </div>
+                                    </div>
+                                );
+                            })}
                         </Card>
 
                         <Card title={t('create.notes')}>

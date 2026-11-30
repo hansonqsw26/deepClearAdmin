@@ -13,6 +13,7 @@ import { customsApi, IS_ADMIN } from './customs.api';
 import { documentClick } from '../../api/files';
 import { CbsaBadge, PortOfEntryField, StageBadge, StageStepper } from './CustomsBits';
 import { PoaBadge, PoaUpload, canManageAccounts, poaNeedsAction } from './Importers';
+import { AssigneePicker, canAssign } from './Assignee';
 import { CheckCard, ReadPanel, aiApi, canRead } from './DocumentAi';
 import { TariffCard, TariffStatus } from './Tariff';
 import { EntryChecksCard, EntryChecksStatus } from './EntryChecks';
@@ -52,6 +53,7 @@ const EVENT_STYLE = {
     document: { icon: 'fa-regular fa-file-lines', tone: 'violet' },
     cbsa: { icon: 'fa-solid fa-shield', tone: 'green' },
     update: { icon: 'fa-solid fa-pen', tone: 'gray' },
+    assign: { icon: 'fa-regular fa-user', tone: 'gray' },
 };
 
 /** Broker-side wording for documents whose usual hint speaks to the client. */
@@ -154,6 +156,18 @@ export default function CustomsTicketDetails() {
                         </>
                     )}
                 </StageStepper>
+                {IS_ADMIN && (
+                    <div className="dc-assign-row">
+                        <span className="dc-small dc-muted"><i className="fa-regular fa-user" style={{ marginRight: 6 }} />{t('assign.label')}</span>
+                        <AssigneePicker
+                            mainId={ticket.main_id}
+                            assignedTo={ticket.assigned_to}
+                            assigneeName={ticket.assignee_name}
+                            onChange={load}
+                        />
+                        {!canAssign() && <span className="dc-small dc-muted">{t('assign.onlyFull')}</span>}
+                    </div>
+                )}
                 {IS_ADMIN && ticket.client_replied && (
                     <div className="dc-alert dc-tone-violet" style={{ marginTop: 12, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                         <i className="fa-regular fa-comment-dots" />

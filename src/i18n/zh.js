@@ -212,10 +212,10 @@ const zh = {
     list: {
         titleAdmin: '清关单',
         titleClient: '我的清关货运',
-        subAdmin: '所有报关业务，按最新排序。',
+        subAdmin: '所有报关业务。',
         subClient: '跟踪每票货运，从提交单证到 CBSA 放行。',
-        search: '搜索业务编号、集装箱号、提单号、货物控制号',
-        searchAdmin: '搜索业务编号、集装箱号、提单号、货物控制号、客户',
+        search: '搜索业务编号、集装箱号、提单号、船名、进口商',
+        searchAdmin: '搜索业务编号、集装箱号、提单号、客户、进口商、船名',
         filter: {
             all: '全部', open: '进行中', attention: '需要处理', review: '报关行审核',
             cbsa: 'CBSA 处理中', released: '已放行', closed: '已结案',
@@ -227,9 +227,25 @@ const zh = {
         submitFirst: '提交第一票货运',
         col: {
             reference: '业务编号', client: '客户', containers: '集装箱', blccn: '提单 · 货物控制号',
-            blccnShort: '提单 · CCN', eta: '预计到达', stage: '阶段', cbsa: 'CBSA',
+            blccnShort: '提单 · CCN', eta: '预计到达', stage: '阶段', cbsa: 'CBSA', assignee: '负责人',
         },
         more: '另 {{count}} 个',
+        sortBy: '排序',
+        sort: { newest: '最新优先', oldest: '最早优先', port_eta: '到港 ETA（最近）', rail_eta: '火车 ETA（最近）' },
+        sortHint: {
+            port_eta: '按所有集装箱中最近即将到港的时间排序。已到港的排在后面，没有 ETA 的排在最后。',
+            rail_eta: '按所有集装箱中最近即将到站的火车时间排序。已到站的排在后面，没有火车 ETA 的排在最后。',
+        },
+        transportLabel: '运输方式',
+        allTransport: '全部运输方式',
+        eta: { port: '到港', rail: '火车' },
+        clearFilters: '清除搜索和筛选',
+    },
+
+    assign: {
+        label: '负责人', anyone: '全部', mine: '分配给我', unassigned: '未分配',
+        nobody: '未分配', you: '我', saved: '已分配给 {{name}}。', cleared: '已取消分配。',
+        onlyFull: '只有拥有完整权限的员工可以修改。',
     },
 
     dash: {
@@ -597,6 +613,9 @@ const zh = {
         tariffConfirmed: '已确认税则归类：{{count}} 行（{{codes}}）{{changed}}。',
         tariffChanged: '，其中 {{count}} 行改动了 AI 建议',
         tariffCleared: '已清除税则归类。',
+        assigned: '已分配给 {{name}}{{was}}。',
+        unassigned: '已取消分配{{was}}。',
+        assignedWas: '（原为 {{name}}）',
         submitted: '货运已提交。',
         opened: 'DeepClear 已建档。',
         cadApproved: '客户已确认 CAD 申报草稿。',

@@ -43,6 +43,9 @@ export const customsApi = {
     setEntry: (mainId, transactionNumber, containerIds) => call('/setCbEntry', { main_id: mainId, transaction_number: transactionNumber, container_ids: containerIds }),
     comment: (mainId, message, internal = false) => call('/addCbComment', { main_id: mainId, message, internal }),
     setStage: (mainId, stage, message) => call('/setCbStage', { main_id: mainId, stage, message }),
+    // Staff only. Anyone on staff can read the list; only full-access staff can assign.
+    assignees: () => call('/listCbAssignees'),
+    assign: (mainId, adminId) => call('/assignCbTicket', { main_id: mainId, admin_id: adminId || null }),
     dashboard: () => call('/dashboard'),
     clients: () => call('/getUsers'),
 

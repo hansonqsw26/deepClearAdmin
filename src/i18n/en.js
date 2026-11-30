@@ -213,10 +213,10 @@ const en = {
     list: {
         titleAdmin: 'Customs files',
         titleClient: 'My customs shipments',
-        subAdmin: 'Every customs brokerage file, newest first.',
+        subAdmin: 'Every customs brokerage file.',
         subClient: 'Track each shipment from documents to CBSA release.',
-        search: 'Search reference, container, B/L, cargo control no.',
-        searchAdmin: 'Search reference, container, B/L, cargo control no., client',
+        search: 'Search reference, container, B/L, vessel, importer',
+        searchAdmin: 'Search reference, container, B/L, client, importer, vessel',
         filter: {
             all: 'All', open: 'Open', attention: 'Needs attention', review: 'Broker review',
             cbsa: 'With CBSA', released: 'Released', closed: 'Closed',
@@ -228,9 +228,25 @@ const en = {
         submitFirst: 'Submit your first shipment',
         col: {
             reference: 'Reference', client: 'Client', containers: 'Containers', blccn: 'B/L · Cargo control',
-            blccnShort: 'B/L · CCN', eta: 'ETA', stage: 'Stage', cbsa: 'CBSA',
+            blccnShort: 'B/L · CCN', eta: 'ETA', stage: 'Stage', cbsa: 'CBSA', assignee: 'Assigned to',
         },
         more: '+{{count}} more',
+        sortBy: 'Sort by',
+        sort: { newest: 'Newest first', oldest: 'Oldest first', port_eta: 'Port ETA (soonest)', rail_eta: 'Rail ETA (soonest)' },
+        sortHint: {
+            port_eta: 'Soonest upcoming port arrival first, across all containers. Files that already arrived come after, then files with no ETA.',
+            rail_eta: 'Soonest upcoming train arrival first, across all containers. Files that already arrived come after, then files with no rail ETA.',
+        },
+        transportLabel: 'Transport',
+        allTransport: 'All transport',
+        eta: { port: 'Port', rail: 'Rail' },
+        clearFilters: 'Clear search and filters',
+    },
+
+    assign: {
+        label: 'Assigned to', anyone: 'Anyone', mine: 'Assigned to me', unassigned: 'Not assigned',
+        nobody: 'Not assigned', you: 'you', saved: 'Assigned to {{name}}.', cleared: 'File is now unassigned.',
+        onlyFull: 'Only staff with full access can change this.',
     },
 
     dash: {
@@ -602,6 +618,9 @@ const en = {
         tariffConfirmed: 'Tariff classification confirmed: {{count}} lines ({{codes}}){{changed}}.',
         tariffChanged: ', {{count}} changed from the AI suggestion',
         tariffCleared: 'Tariff classification cleared.',
+        assigned: 'Assigned to {{name}}{{was}}.',
+        unassigned: 'Unassigned{{was}}.',
+        assignedWas: ' (was {{name}})',
         submitted: 'Shipment submitted.',
         opened: 'File opened by DeepClear.',
         cadApproved: 'Client approved the draft entry (CAD).',

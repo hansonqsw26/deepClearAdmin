@@ -101,6 +101,8 @@ const EVENT_PATTERNS = [
         count: m[1], codes: m[2], changed: m[3] ? t('event.tariffChanged', { count: m[3] }) : '',
     })],
     [/^Tariff classification cleared\.$/, () => t('event.tariffCleared')],
+    [/^Assigned to (.+?)(?: \(was (.+)\))?\.$/, (m) => t('event.assigned', { name: m[1], was: m[2] ? t('event.assignedWas', { name: m[2] }) : '' })],
+    [/^Unassigned(?: \(was (.+)\))?\.$/, (m) => t('event.unassigned', { was: m[1] ? t('event.assignedWas', { name: m[1] }) : '' })],
     [/^(.+?) uploaded: (.+)$/s, (m) => (docKey(m[1]) ? t('event.docUploaded', { doc: docName(m[1]), name: m[2] }) : null)],
 ];
 export function eventText(message) {

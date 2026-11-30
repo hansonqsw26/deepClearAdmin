@@ -128,3 +128,7 @@ The project started from a purchased admin template. In the restructure, the
 template's demo pages (shop, email, calendar, charts, CMS, UI kits, extra
 dashboards), the unused Firebase sign-up code and about 40 unused npm packages
 were removed. The template's look and layout are unchanged.
+
+## Hidden sections
+
+Trucking (truck tickets) is hidden for now: no menu entry, no dashboard lines, and its pages redirect to the dashboard. Build with `REACT_APP_TRUCKING_ENABLED=true` to bring it back; nothing was deleted.

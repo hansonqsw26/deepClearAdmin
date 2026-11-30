@@ -2,6 +2,8 @@
  * Sidebar menu of the admin portal.
  * `hideForDepartments`: admin departments that do not see the entry (department 2 = operations-only staff).
  */
+import { TRUCKING_ENABLED } from '../../../config/env';
+
 export const MenuList = [
     {
         title: 'Dashboard',
@@ -22,7 +24,8 @@ export const MenuList = [
             { title: 'New customs file', to: 'create-customs-ticket' },
         ],
     },
-    {
+    // Trucking is hidden unless TRUCKING_ENABLED (config/env.js).
+    ...(TRUCKING_ENABLED ? [{
         title: 'Trucking',
         classsChange: 'mm-collapse',
         iconStyle: <i className="fa-solid fa-truck-fast" />,
@@ -30,7 +33,7 @@ export const MenuList = [
             { title: 'Truck tickets', to: 'tickets-list' },
             { title: 'New truck ticket', to: 'create-truck-ticket', hideForDepartments: [2] },
         ],
-    },
+    }] : []),
     {
         title: 'Quotes',
         classsChange: 'mm-collapse',

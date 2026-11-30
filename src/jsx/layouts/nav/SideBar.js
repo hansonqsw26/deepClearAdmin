@@ -79,11 +79,6 @@ const SideBar = () => {
       if (btn) btn.removeEventListener("click", toggleFunc);
     };
   }, []);
-
-  let handleheartBlast = document.querySelector(".heart");
-  function heartBlast() {
-    return handleheartBlast.classList.toggle("heart-blast");
-  }
   const [hideOnScroll, setHideOnScroll] = useState(true);
   useScrollPosition(
       ({ prevPos, currPos }) => {
@@ -249,12 +244,8 @@ const SideBar = () => {
             })}
           </ul>
           <div className="copyright">
-            <p>
-              <strong>DeepClear Inc</strong> © 2025 {t("nav.rights")}
-            </p>
-            <p className="fs-12">
-              {t("nav.madeWith")} <span className="heart" onClick={heartBlast}></span> {t("nav.by")}
-            </p>
+            <p>{t("nav.rights", { year: new Date().getFullYear() })}</p>
+            <p className="fs-12">{t("nav.tagline")}</p>
           </div>
         </PerfectScrollbar>
       </div>

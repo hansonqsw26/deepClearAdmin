@@ -72,10 +72,9 @@ const zh = {
         search: '搜索…',
         hi: '您好，',
         logout: '退出登录',
-        rights: '版权所有',
-        madeWith: '用',
-        by: '打造 · Deep Clear',
-        footer: '版权所有 © 设计与开发：',
+        rights: '© {{year}} DeepClear Inc. 版权所有',
+        tagline: '为加拿大进口商提供专业清关服务',
+        footer: '© {{year}} DeepClear Inc. · 为加拿大进口商提供专业清关服务',
     },
 
     menu: {

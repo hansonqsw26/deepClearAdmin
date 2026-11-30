@@ -274,6 +274,15 @@ const en = {
         trucksTransit: 'Trucks in transit',
     },
 
+    port: {
+        vancouver: 'Vancouver, BC', princeRupert: 'Prince Rupert, BC', montreal: 'Montreal, QC', halifax: 'Halifax, NS',
+        saintJohn: 'Saint John, NB', toronto: 'Toronto, ON', calgary: 'Calgary, AB', edmonton: 'Edmonton, AB', winnipeg: 'Winnipeg, MB',
+        windsor: 'Windsor, ON', sarnia: 'Sarnia, ON', fortErie: 'Fort Erie, ON', lansdowne: 'Lansdowne, ON', lacolle: 'Lacolle, QC',
+        emerson: 'Emerson, MB', coutts: 'Coutts, AB', pacificHwy: 'Pacific Highway (Surrey), BC',
+        yvr: 'Vancouver Airport (YVR)', yyz: 'Toronto Pearson Airport (YYZ)', yul: 'Montreal Airport (YUL)', yyc: 'Calgary Airport (YYC)',
+        yeg: 'Edmonton Airport (YEG)', ywg: 'Winnipeg Airport (YWG)', yhz: 'Halifax Airport (YHZ)',
+        other: 'Other…', otherLabel: 'Other port of entry', otherPlaceholder: 'Type the port name',
+    },
     field: {
         client: 'Client',
         chooseClient: 'Choose a client…',

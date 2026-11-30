@@ -273,6 +273,15 @@ const zh = {
         trucksTransit: '运输中的卡车',
     },
 
+    port: {
+        vancouver: '温哥华 (BC)', princeRupert: '鲁珀特王子港 (BC)', montreal: '蒙特利尔 (QC)', halifax: '哈利法克斯 (NS)',
+        saintJohn: '圣约翰 (NB)', toronto: '多伦多 (ON)', calgary: '卡尔加里 (AB)', edmonton: '埃德蒙顿 (AB)', winnipeg: '温尼伯 (MB)',
+        windsor: '温莎 (ON)', sarnia: '萨尼亚 (ON)', fortErie: '伊利堡 (ON)', lansdowne: '兰斯当 (ON)', lacolle: '拉科尔 (QC)',
+        emerson: '艾默生 (MB)', coutts: '库茨 (AB)', pacificHwy: '太平洋公路口岸 (素里, BC)',
+        yvr: '温哥华机场 (YVR)', yyz: '多伦多皮尔逊机场 (YYZ)', yul: '蒙特利尔机场 (YUL)', yyc: '卡尔加里机场 (YYC)',
+        yeg: '埃德蒙顿机场 (YEG)', ywg: '温尼伯机场 (YWG)', yhz: '哈利法克斯机场 (YHZ)',
+        other: '其他…', otherLabel: '其他入境口岸', otherPlaceholder: '输入口岸名称',
+    },
     field: {
         client: '客户',
         chooseClient: '选择客户…',

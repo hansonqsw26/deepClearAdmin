@@ -72,6 +72,27 @@ export const COUNTRIES = [
 ];
 export const countryName = (code) => t(`country.${code}`, { defaultValue: (COUNTRIES.find(([c]) => c === code) || [code, code])[1] });
 
+/** Common Canadian ports of entry. The stored value is the English name, so the broker sees the same text in either language. */
+export const PORTS = {
+    vancouver: 'Vancouver, BC', princeRupert: 'Prince Rupert, BC', montreal: 'Montreal, QC', halifax: 'Halifax, NS',
+    saintJohn: 'Saint John, NB', toronto: 'Toronto, ON', calgary: 'Calgary, AB', edmonton: 'Edmonton, AB', winnipeg: 'Winnipeg, MB',
+    windsor: 'Windsor, ON', sarnia: 'Sarnia, ON', fortErie: 'Fort Erie, ON', lansdowne: 'Lansdowne, ON', lacolle: 'Lacolle, QC',
+    emerson: 'Emerson, MB', coutts: 'Coutts, AB', pacificHwy: 'Pacific Highway (Surrey), BC',
+    yvr: 'Vancouver Airport (YVR)', yyz: 'Toronto Pearson Airport (YYZ)', yul: 'Montreal Airport (YUL)', yyc: 'Calgary Airport (YYC)',
+    yeg: 'Edmonton Airport (YEG)', ywg: 'Winnipeg Airport (YWG)', yhz: 'Halifax Airport (YHZ)',
+};
+const PORTS_BY_MODE = {
+    marine: ['vancouver', 'princeRupert', 'montreal', 'halifax', 'saintJohn', 'toronto', 'calgary', 'edmonton', 'winnipeg'],
+    rail: ['vancouver', 'princeRupert', 'montreal', 'halifax', 'toronto', 'calgary', 'edmonton', 'winnipeg', 'windsor', 'sarnia', 'fortErie'],
+    air: ['yvr', 'yyz', 'yul', 'yyc', 'yeg', 'ywg', 'yhz'],
+    highway: ['pacificHwy', 'windsor', 'fortErie', 'sarnia', 'lansdowne', 'lacolle', 'emerson', 'coutts'],
+};
+export const portsFor = (mode) => PORTS_BY_MODE[mode] || PORTS_BY_MODE.marine;
+export const portName = (value) => {
+    const id = Object.keys(PORTS).find((k) => PORTS[k] === value);
+    return id ? t(`port.${id}`, { defaultValue: value }) : value;
+};
+
 export const CURRENCIES = ['USD', 'CAD', 'EUR', 'CNY', 'GBP', 'JPY', 'MXN', 'INR', 'KRW', 'VND', 'AUD', 'HKD'];
 
 /** Mirrors the API: returns { error } for a bad format, { warning } for a bad ISO 6346 check digit. */

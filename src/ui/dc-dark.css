@@ -1,0 +1,129 @@
+/*
+ * Dark mode for the DeepClear UI kit (dc-ui.css) and the pages built on it.
+ * The moon button in the header sets <body data-theme-version="dark">; the
+ * template's style.css already darkens its own parts (sidebar, header, .card,
+ * .form-control). This file does the same for the dc-* pages: it swaps the
+ * colour tokens and fixes the few places that used a fixed white.
+ * Keep this file identical in the admin and client portals.
+ */
+[data-theme-version="dark"] {
+  color-scheme: dark;
+  --dc-primary-soft: rgba(43, 179, 167, .16);
+  --dc-primary-strong: #5fd3c8;
+  --dc-ink: #eceef4;
+  --dc-ink-2: #c3c8d4;
+  --dc-muted: #969db0;
+  --dc-line: #2e2e42;
+  --dc-surface: #212130;
+  --dc-surface-2: #1a1a27;
+  --dc-blue: #82a9ff;   --dc-blue-soft: rgba(59, 130, 246, .17);
+  --dc-amber: #f4b860;  --dc-amber-soft: rgba(245, 158, 11, .15);
+  --dc-red: #ff9b7a;    --dc-red-soft: rgba(234, 88, 12, .17);
+  --dc-green: #6ad69a;  --dc-green-soft: rgba(34, 197, 94, .14);
+  --dc-violet: #b9a0ff; --dc-violet-soft: rgba(139, 92, 246, .2);
+  --dc-gray-soft: #2a2a3b;
+  --dc-teal: #5fd3c8;
+  --dc-shadow: none;
+}
+
+/* Text inside dc cards: the template turns every heading white in dark mode,
+   so give headings and labels the dc colours explicitly. */
+[data-theme-version="dark"] .dc-page,
+[data-theme-version="dark"] .dc-card { color: var(--dc-ink); }
+[data-theme-version="dark"] .dc-page h1, [data-theme-version="dark"] .dc-page h2,
+[data-theme-version="dark"] .dc-page h3, [data-theme-version="dark"] .dc-page h4,
+[data-theme-version="dark"] .dc-page h5, [data-theme-version="dark"] .dc-page h6 { color: var(--dc-ink); }
+
+/* Buttons */
+[data-theme-version="dark"] .dc-btn-primary:hover:not(:disabled) { background: #1d8f85; color: #fff; }
+[data-theme-version="dark"] .dc-btn-secondary { background: var(--dc-surface); color: var(--dc-ink); border-color: #3a3a52; }
+[data-theme-version="dark"] .dc-btn-secondary:hover:not(:disabled) { border-color: var(--dc-primary); color: var(--dc-primary-strong); }
+[data-theme-version="dark"] .dc-btn-danger { background: var(--dc-surface); border-color: rgba(255, 155, 122, .4); }
+[data-theme-version="dark"] .dc-btn:disabled { opacity: .5; }
+
+/* Inputs, selects, text areas */
+[data-theme-version="dark"] .dc-input,
+[data-theme-version="dark"] .dc-page select.dc-input,
+[data-theme-version="dark"] .dc-page textarea.dc-input { background: var(--dc-surface-2); border-color: #3a3a52; color: var(--dc-ink); }
+[data-theme-version="dark"] .dc-input::placeholder { color: #6f7689; }
+[data-theme-version="dark"] .dc-input:disabled,
+[data-theme-version="dark"] .dc-input[readonly] { background: #252536; color: var(--dc-ink-2); }
+[data-theme-version="dark"] .dc-input option,
+[data-theme-version="dark"] .dc-page select option { background: var(--dc-surface); color: var(--dc-ink); }
+[data-theme-version="dark"] .dc-crow-box.green .dc-input { border-color: rgba(106, 214, 154, .55); }
+[data-theme-version="dark"] .dc-crow-box.amber .dc-input { border-color: rgba(244, 184, 96, .6); }
+[data-theme-version="dark"] .dc-crow-box.red .dc-input,
+[data-theme-version="dark"] .dc-field.has-error .dc-input { border-color: rgba(255, 155, 122, .7); }
+[data-theme-version="dark"] .dc-crow-x { background: var(--dc-surface-2); border-color: #3a3a52; }
+[data-theme-version="dark"] .dc-crow-x:hover { border-color: rgba(255, 155, 122, .5); }
+
+/* Badges: the gray one used a fixed dark text colour */
+[data-theme-version="dark"] .dc-tone-gray { color: var(--dc-ink-2); }
+
+/* Progress steps */
+[data-theme-version="dark"] .dc-step-dot { background: var(--dc-surface); }
+[data-theme-version="dark"] .dc-step.done .dc-step-dot { background: var(--dc-primary); color: #fff; }
+
+/* Upload drop zone, timeline, internal notes */
+[data-theme-version="dark"] .dc-drop { border-color: #3a3a52; }
+[data-theme-version="dark"] .dc-tl-dot { border-color: var(--dc-surface); }
+[data-theme-version="dark"] .dc-tl-item.internal .dc-tl-text { background: rgba(245, 158, 11, .1); border-color: rgba(245, 158, 11, .35); }
+[data-theme-version="dark"] .dc-request { background: var(--dc-surface-2); }
+
+/* Tables and clickable lists */
+[data-theme-version="dark"] .dc-table td { border-color: var(--dc-line); color: var(--dc-ink); }
+[data-theme-version="dark"] .dc-table tbody tr.clickable:hover td,
+[data-theme-version="dark"] .dc-list-plain li.clickable:hover { background: #26263a; }
+
+/* Filter chips and the transport-mode buttons */
+[data-theme-version="dark"] .dc-chip { background: var(--dc-surface-2); border-color: #3a3a52; color: var(--dc-ink-2); }
+[data-theme-version="dark"] .dc-chip:hover { border-color: var(--dc-primary); }
+[data-theme-version="dark"] .dc-chip.active { background: var(--dc-primary); border-color: var(--dc-primary); color: #fff; }
+[data-theme-version="dark"] .dc-chip .n { background: rgba(255, 255, 255, .1); }
+[data-theme-version="dark"] .dc-chip.active .n { background: rgba(255, 255, 255, .25); }
+
+/* Empty states, toasts, tooltips */
+[data-theme-version="dark"] .dc-empty i { color: #4a4f63; }
+[data-theme-version="dark"] .dc-toast,
+[data-theme-version="dark"] .dc-tooltip { background: #33354a; color: var(--dc-ink); box-shadow: 0 10px 25px rgba(0, 0, 0, .5); }
+[data-theme-version="dark"] .dc-toast.error { background: #9a3412; color: #fff; }
+
+/* EN / 中文 switch in the header */
+[data-theme-version="dark"] .dc-lang { background: rgba(255, 255, 255, .06); border-color: #3a3a52; }
+[data-theme-version="dark"] .dc-lang > i,
+[data-theme-version="dark"] .dc-lang button { color: var(--dc-ink-2); }
+[data-theme-version="dark"] .dc-lang button.active { background: var(--dc-surface); color: var(--dc-primary-strong); box-shadow: 0 0 0 1px #3a3a52; }
+
+/* Ticket summary (analytics.css) */
+[data-theme-version="dark"] .dc-seg { background: var(--dc-surface-2); }
+[data-theme-version="dark"] .dc-seg button.active { background: var(--dc-surface); color: var(--dc-ink); box-shadow: 0 0 0 1px #3a3a52; }
+
+/* Forced password change screen */
+[data-theme-version="dark"] .dc-forced-pw { background: var(--dc-surface-2); }
+
+/* Bootstrap / template pieces still used on older pages (quotes, CBSA status check, modals) */
+[data-theme-version="dark"] .table-light,
+[data-theme-version="dark"] .table-light > tr > th,
+[data-theme-version="dark"] .table-light th { --bs-table-bg: #1a1a27; --bs-table-color: #eceef4; background-color: #1a1a27; color: #eceef4; border-color: #2e2e42; }
+[data-theme-version="dark"] .table { --bs-table-bg: transparent; --bs-table-color: #d5d9e2; color: #d5d9e2; border-color: #2e2e42; }
+[data-theme-version="dark"] .table td, [data-theme-version="dark"] .table th { border-color: #2e2e42; }
+[data-theme-version="dark"] .form-select { background-color: #212130; border-color: #2e2e42; color: #fff; }
+[data-theme-version="dark"] .modal-header .btn-close,
+[data-theme-version="dark"] .btn-close { filter: invert(1) grayscale(1) brightness(2); }
+[data-theme-version="dark"] .modal-title,
+[data-theme-version="dark"] .modal-body { color: #eceef4; }
+[data-theme-version="dark"] .list-group-item { background-color: #212130; border-color: #2e2e42; color: #d5d9e2; }
+[data-theme-version="dark"] .bg-white { background-color: #212130 !important; }
+[data-theme-version="dark"] .bg-light { background-color: #1a1a27 !important; }
+[data-theme-version="dark"] .text-dark { color: #eceef4 !important; }
+
+/* The sign-in page keeps its light design. The template forces white headings in dark mode
+   (with !important), which made "Welcome back" invisible there, so force them back. */
+[data-theme-version="dark"] .dl-page { color-scheme: light; }
+[data-theme-version="dark"] .dl-main h1, [data-theme-version="dark"] .dl-main h2,
+[data-theme-version="dark"] .dl-main h3, [data-theme-version="dark"] .dl-main h4,
+[data-theme-version="dark"] .dl-main b, [data-theme-version="dark"] .dl-main strong { color: var(--dl-ink, #1f2a37) !important; }
+[data-theme-version="dark"] .dl-page .dc-lang { background: #f1f3f5; border-color: #e5e7eb; }
+[data-theme-version="dark"] .dl-page .dc-lang > i,
+[data-theme-version="dark"] .dl-page .dc-lang button { color: #4b5563; }
+[data-theme-version="dark"] .dl-page .dc-lang button.active { background: #fff; color: #1d8f85; box-shadow: 0 1px 2px rgba(16, 24, 40, .12); }

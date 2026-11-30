@@ -466,7 +466,7 @@ function ContainersCard({ containers, ticket, mode, canEdit, options, onSaved, t
             tight
             actions={canChange && editing === null && entry === null && (
                 <>
-                    {IS_ADMIN && iso && containers.length > 0 && <Button variant="secondary" size="sm" icon="fa-solid fa-rotate" busy={refreshing} onClick={refreshEtas}>{t('details.refreshEtas')}</Button>}
+                    {IS_ADMIN && (iso || mode === 'air') && containers.length > 0 && <Button variant="secondary" size="sm" icon="fa-solid fa-rotate" busy={refreshing} onClick={refreshEtas}>{t('details.refreshEtas')}</Button>}
                     {IS_ADMIN && containers.length > 0 && <Button variant="secondary" size="sm" icon="fa-solid fa-file-signature" onClick={openEntry}>{t('details.entryButton')}</Button>}
                     <Button variant="secondary" size="sm" icon="fa-solid fa-plus" onClick={() => startEdit(null)}>{t('common.add')}</Button>
                 </>
@@ -532,7 +532,7 @@ function ContainersCard({ containers, ticket, mode, canEdit, options, onSaved, t
                                         </div>
                                     </td>
                                     <td data-label={iso ? t('details.colEtas') : t('field.etaShort')}>
-                                        {iso ? <EtaList c={c} /> : <span style={{ whiteSpace: 'nowrap' }}>{formatDate(c.eta, true)}</span>}
+                                        {iso || mode === 'air' ? <EtaList c={c} air={mode === 'air'} /> : <span style={{ whiteSpace: 'nowrap' }}>{formatDate(c.eta, true)}</span>}
                                     </td>
                                     <td data-label={t('details.colCbsa')}>
                                         <div>
@@ -624,11 +624,12 @@ function EtaSource({ source, updatedAt }) {
     );
 }
 
-function EtaList({ c }) {
+// On an air file the API stores the flight's arrival as the vessel ETA and "ready for pickup" as the port ETA.
+function EtaList({ c, air = false }) {
     const { t } = useTranslation();
     const rows = [
-        c.vessel_eta && { key: 'vessel', label: t('details.etaVessel'), when: c.vessel_eta, source: c.vessel_eta_source, updated: c.vessel_eta_updated_at },
-        c.port_eta && { key: 'port', label: t('details.etaPort'), when: c.port_eta, source: c.port_eta_source, updated: c.port_eta_updated_at },
+        c.vessel_eta && { key: 'vessel', label: t(air ? 'details.etaFlight' : 'details.etaVessel'), when: c.vessel_eta, source: c.vessel_eta_source, updated: c.vessel_eta_updated_at },
+        c.port_eta && { key: 'port', label: t(air ? 'details.etaPickup' : 'details.etaPort'), when: c.port_eta, source: c.port_eta_source, updated: c.port_eta_updated_at },
         (c.rail_eta || c.rail_carrier) && {
             key: 'rail',
             label: c.rail_carrier ? t('details.etaRailBy', { carrier: c.rail_carrier }) : t('details.etaRail'),

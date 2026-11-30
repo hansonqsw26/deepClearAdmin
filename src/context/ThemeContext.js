@@ -2,6 +2,16 @@ import React, { createContext, useEffect, useState } from "react";
 
 export const ThemeContext = createContext();
 
+/** The light/dark choice is remembered per browser so it survives a refresh and the next visit. */
+const THEME_KEY = 'dc-theme';
+const savedTheme = () => {
+  try {
+    return window.localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+  } catch (e) {
+    return 'light';
+  }
+};
+
 const ThemeContextProvider = (props) => {
 	const [sideBarStyle, setSideBarStyle] = useState({ value: "full", label: "Full",});
 	const [sidebarposition, setSidebarposition] = useState({ value: "fixed",	label: "Fixed",});
@@ -15,7 +25,7 @@ const ThemeContextProvider = (props) => {
 	const [iconHover, setIconHover] = useState(false);
   const [sidebariconHover, setSidebariconHover] = useState(false);
 	const [menuToggle, setMenuToggle] = useState(false);
-	const [background, setBackground] = useState({ value: "light",	label: "Light",});
+	const [background, setBackground] = useState(savedTheme() === "dark" ? { value: "dark", label: "Dark" } : { value: "light", label: "Light" });
 	const [containerPosition_, setcontainerPosition_] = useState({value: "wide-boxed", label: "Wide Boxed",});
   const body = document.querySelector("body");
   const [windowWidth, setWindowWidth] = useState(0);
@@ -163,6 +173,11 @@ const ThemeContextProvider = (props) => {
   const changeBackground = (name) => {
     body.setAttribute("data-theme-version", name.value);
     setBackground(name);
+    try {
+      window.localStorage.setItem(THEME_KEY, name.value);
+    } catch (e) {
+      // private mode: the choice just isn't remembered
+    }
    
   };
 
@@ -189,7 +204,7 @@ const ThemeContextProvider = (props) => {
   useEffect(() => {
 	const body = document.querySelector("body");
     body.setAttribute("data-typography", "cairo");
-    body.setAttribute("data-theme-version", "light");
+    body.setAttribute("data-theme-version", savedTheme());
     body.setAttribute("data-layout", "vertical");
     body.setAttribute("data-primary", "color_1");
     body.setAttribute("data-nav-headerbg", "color_1");

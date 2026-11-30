@@ -6,6 +6,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { useTranslation } from 'react-i18next';
 import { locale, t as tr } from '../i18n';
 import './dc-ui.css';
+import './dc-dark.css';
 
 export function Page({ title, subtitle, back, actions, children }) {
     return (

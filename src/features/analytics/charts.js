@@ -94,7 +94,7 @@ export function TrendChart({ data, bucket, height = 240, noun = 'Files' }) {
                     ))}
                     <path d={line} fill="none" stroke={TONE_VAR.violet} strokeWidth="2.25" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
                     {data.map((d, i) => (n <= 40 || hover === i) && (
-                        <circle key={d.key} cx={x(i)} cy={y(d.released)} r={hover === i ? 4.5 : 2.5} fill="#fff" stroke={TONE_VAR.violet} strokeWidth="2" vectorEffect="non-scaling-stroke" />
+                        <circle key={d.key} cx={x(i)} cy={y(d.released)} r={hover === i ? 4.5 : 2.5} style={{ fill: 'var(--dc-surface)' }} stroke={TONE_VAR.violet} strokeWidth="2" vectorEffect="non-scaling-stroke" />
                     ))}
                     {data.map((d, i) => i % every === 0 && (
                         <text key={d.key} x={x(i)} y={H - 10} textAnchor="middle" className="dc-axis">{bucketLabel(d.key, bucket)}</text>

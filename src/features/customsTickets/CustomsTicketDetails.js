@@ -207,7 +207,8 @@ export default function CustomsTicketDetails() {
                     {IS_ADMIN && showEntryChecks && (
                         <EntryChecksCard ticket={ticket} refreshKey={version} onSummary={setEntryChecks} />
                     )}
-                    {IS_ADMIN && !['cancelled'].includes(ticket.stage) && (
+                    {/* Hidden unless the API has TARIFF_ENABLED=true (classification is done in Candata for now). */}
+                    {IS_ADMIN && data.ai && data.ai.tariff_enabled && !['cancelled'].includes(ticket.stage) && (
                         <TariffCard ticket={ticket} shipment={shipment} refreshKey={version} onSaved={load} />
                     )}
                     <DocumentsCard documents={documents} ticket={ticket} containers={containers} onSaved={load}

@@ -1,9 +1,9 @@
 /** Small customs-specific pieces: stage/CBSA badges and the progress stepper. */
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge } from '../../ui/components';
+import { Badge, Field } from '../../ui/components';
 import { cbsaName, stageDesc, stageName } from '../../i18n';
-import { STAGE_TONE, STAGE_ICON, cbsaTone } from './customsMeta';
+import { PORTS, STAGE_TONE, STAGE_ICON, cbsaTone, portsFor } from './customsMeta';
 import { IS_ADMIN } from './customs.api';
 
 /** `label` is the API's English name, used only when the stage key is unknown. */
@@ -55,5 +55,36 @@ export function StageStepper({ stage, stages, mainPath, children }) {
                 </div>
             </div>
         </div>
+    );
+}
+
+/**
+ * Port of entry: a list of common ports for the transport mode, plus "Other" for anything else.
+ * onChange gets the new text value. A saved value that is not in the list shows as typed text under "Other".
+ */
+export function PortOfEntryField({ mode, value, onChange, label, name = 'port_of_entry', error, className = '' }) {
+    const { t } = useTranslation();
+    const ids = portsFor(mode);
+    const listed = ids.some((id) => PORTS[id] === value);
+    const [other, setOther] = useState(!!value && !listed);
+    const showOther = other || (!!value && !listed);
+    const pick = (e) => {
+        const v = e.target.value;
+        if (v === '__other') { setOther(true); onChange(listed ? '' : value); return; }
+        setOther(false);
+        onChange(v);
+    };
+    return (
+        <Field label={label} name={name} error={error} className={className}>
+            <select id={name} className="dc-input" value={showOther ? '__other' : (listed ? value : '')} onChange={pick}>
+                <option value="">{t('common.notSure')}</option>
+                {ids.map((id) => <option key={id} value={PORTS[id]}>{t(`port.${id}`, { defaultValue: PORTS[id] })}</option>)}
+                <option value="__other">{t('port.other')}</option>
+            </select>
+            {showOther && (
+                <input className="dc-input" style={{ marginTop: 8 }} name={`${name}_other`} aria-label={t('port.otherLabel')}
+                    value={value || ''} placeholder={t('port.otherPlaceholder')} onChange={(e) => onChange(e.target.value)} autoFocus={!value} />
+            )}
+        </Field>
     );
 }

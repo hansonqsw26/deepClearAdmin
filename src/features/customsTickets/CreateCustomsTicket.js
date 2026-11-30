@@ -17,6 +17,7 @@ import { docName } from '../../i18n';
 import { Button, Card, DropZone, Field, Page, useToast } from '../../ui/components';
 import { customsApi, importersApi, IS_ADMIN } from './customs.api';
 import { PoaBadge, canManageAccounts, poaNeedsAction } from './Importers';
+import { PortOfEntryField } from './CustomsBits';
 import { COUNTRIES, TRANSPORT_ICONS, TRANSPORT_LABELS, checkContainer, countryName, useCustomsOptions } from './customsMeta';
 
 const ISO_MODES = ['marine', 'rail'];
@@ -38,7 +39,7 @@ export const goesByRail = (destination) => !!String(destination || '').trim() &&
 
 const INITIAL = {
     transport_mode: 'marine', bill_of_lading: '', cargo_control_number: '', carrier_name: '', vessel_name: '',
-    voyage_number: '', port_of_entry: '', origin_country: '', consignee_name: '', consignee_address: '', importer_bn: '',
+    port_of_entry: '', origin_country: '', consignee_name: '', consignee_address: '', importer_bn: '',
     goods_description: '',
 };
 
@@ -464,8 +465,8 @@ export default function CreateCustomsTicket() {
                                 <div className="dc-grid dc-grid-2">
                                     <Field label={t('field.carrier')} name="carrier_name" value={shipment.carrier_name} onChange={set('carrier_name')} placeholder={t('field.carrierPlaceholder')} />
                                     <Field label={mode === 'air' ? t('field.flight') : t('field.vessel')} name="vessel_name" value={shipment.vessel_name} onChange={set('vessel_name')} />
-                                    <Field label={t('field.voyage')} name="voyage_number" value={shipment.voyage_number} onChange={set('voyage_number')} />
-                                    <Field label={t('field.poe')} name="port_of_entry" value={shipment.port_of_entry} onChange={set('port_of_entry')} placeholder={t('field.poePlaceholder')} />
+                                    <PortOfEntryField label={t('field.poe')} mode={mode} value={shipment.port_of_entry}
+                                        onChange={(v) => setShipment((s) => ({ ...s, port_of_entry: v }))} />
                                     <Field label={t('field.eta')} name="eta" type="datetime-local" value={eta} onChange={(e) => setEta(e.target.value)} />
                                     {!marine && (
                                         <Field label={t('field.destination')} name="destination" value={destination} onChange={(e) => setDestination(e.target.value)} placeholder={t('field.destinationPlaceholder')} />

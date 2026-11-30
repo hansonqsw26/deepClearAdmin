@@ -11,12 +11,12 @@ import { docHint, docName, eventText, locale, stageName, t as i18nT } from '../.
 import { Badge, Button, Card, DropZone, EmptyState, Field, Page, Spinner, display, formatDate, timeAgo, toTorontoInput, useToast } from '../../ui/components';
 import { customsApi, IS_ADMIN } from './customs.api';
 import { documentClick } from '../../api/files';
-import { CbsaBadge, StageBadge, StageStepper } from './CustomsBits';
+import { CbsaBadge, PortOfEntryField, StageBadge, StageStepper } from './CustomsBits';
 import { PoaBadge, PoaUpload, canManageAccounts, poaNeedsAction } from './Importers';
 import { CheckCard, ReadPanel, aiApi, canRead } from './DocumentAi';
 import { TariffCard, TariffStatus } from './Tariff';
 import { EntryChecksCard, EntryChecksStatus } from './EntryChecks';
-import { CAD_STATUS, COUNTRIES, CURRENCIES, STAGE_TONE, TRANSPORT_ICONS, TRANSPORT_LABELS, checkContainer, countryName, useCustomsOptions } from './customsMeta';
+import { CAD_STATUS, COUNTRIES, CURRENCIES, STAGE_TONE, TRANSPORT_ICONS, TRANSPORT_LABELS, checkContainer, countryName, portName, useCustomsOptions } from './customsMeta';
 
 /** Stages after which a missing POA no longer blocks anything. */
 const DONE_STAGES = ['released', 'accounted', 'invoiced', 'completed', 'cancelled'];
@@ -28,9 +28,9 @@ const SHIPMENT_FIELDS = [
     ['cargo_control_number', 'ccnShort', { upper: true }],
     ['carrier_name', 'carrier'],
     ['vessel_name', 'vesselOrFlight'],
-    ['voyage_number', 'voyage'],
+    ['voyage_number', 'voyage', { onlyIfSet: true }],
     ['port_of_loading', 'pol'],
-    ['port_of_entry', 'poeShort'],
+    ['port_of_entry', 'poeShort', { port: true }],
     ['origin_country', 'origin', { country: true }],
     ['shipper_name', 'shipper'],
     ['shipper_address', 'shipperAddress', { textarea: true }],
@@ -257,6 +257,7 @@ function ShipmentCard({ shipment, ticket, canEdit, options, onSaved, editSignal 
     const fmt = (k, v, opt = {}) => {
         if (v === null || v === undefined || v === '') return '—';
         if (opt.country) return `${countryName(v)} (${v})`;
+        if (opt.port) return portName(v);
         if (k === 'invoice_value') return Number(v).toLocaleString(locale(), { minimumFractionDigits: 2 });
         if (k === 'gross_weight_kg') return `${Number(v).toLocaleString(locale())} kg`;
         return String(v);
@@ -303,6 +304,8 @@ function ShipmentCard({ shipment, ticket, canEdit, options, onSaved, editSignal 
 
     const input = (k, label, opt = {}) => {
         const common = { key: k, label: t(`field.${label}`), name: k, value: form[k] ?? '', error: errors[k], onChange: (e) => setForm((f) => ({ ...f, [k]: e.target.value })) };
+        if (opt.port) return <PortOfEntryField key={k} label={common.label} name={k} mode={form.transport_mode} value={form[k] ?? ''} error={errors[k]}
+            onChange={(v) => setForm((f) => ({ ...f, [k]: v }))} />;
         if (opt.country) return <Field {...common} as="select" options={[{ value: '', label: '—' }, ...COUNTRIES.map(([c]) => ({ value: c, label: `${countryName(c)} (${c})` }))]} />;
         if (opt.currency) return <Field {...common} as="select" options={[{ value: '', label: '—' }, ...CURRENCIES.map((c) => ({ value: c, label: c }))]} />;
         if (opt.incoterm) return <Field {...common} as="select" options={[{ value: '', label: '—' }, ...options.incoterms.map((c) => ({ value: c, label: c }))]} />;
@@ -316,7 +319,7 @@ function ShipmentCard({ shipment, ticket, canEdit, options, onSaved, editSignal 
                 <Field label={t('field.transport')} name="transport_mode" as="select" value={form.transport_mode}
                     onChange={(e) => setForm((f) => ({ ...f, transport_mode: e.target.value }))}
                     options={options.transport_modes.map((m) => ({ value: m, label: TRANSPORT_LABELS[m] }))} />
-                {SHIPMENT_FIELDS.map(([k, label, opt]) => input(k, label, opt))}
+                {SHIPMENT_FIELDS.filter(([k, , opt]) => !(opt && opt.onlyIfSet && !shipment[k])).map(([k, label, opt]) => input(k, label, opt))}
                 <Field label={t('field.notes')} name="note" as="textarea" rows={2} className="dc-span-all" value={note} onChange={(e) => setNote(e.target.value)} />
             </div>
             <div className="dc-actions end" style={{ marginTop: 16 }}>

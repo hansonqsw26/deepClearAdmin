@@ -538,7 +538,7 @@ const en = {
         railDestinationPlaceholder: 'e.g. Brampton Intermodal Terminal',
         etaSourceTitle: '{{source}}, updated {{when}}',
         etaChecked: 'Last checked {{when}}',
-        source: { manual: 'Manual', maersk: 'Maersk', 'hapag-lloyd': 'Hapag-Lloyd', 'cma-cgm': 'CMA CGM', cn: 'CN', cpkc: 'CPKC' },
+        source: { manual: 'Manual', maersk: 'Maersk', 'hapag-lloyd': 'Hapag-Lloyd', 'cma-cgm': 'CMA CGM', cn: 'CN', cpkc: 'CPKC', terminal49: 'Terminal49' },
         entryTitle: 'Customs entry (transaction number)',
         entryHelp: 'Enter the transaction number from Candata once and tick the containers this entry covers. Usually that is all of them. For a split shipment, save one entry per transaction number. CBSA status is checked right away.',
         entryCovers: 'Containers on this entry',

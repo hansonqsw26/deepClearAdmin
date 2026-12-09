@@ -536,7 +536,7 @@ const zh = {
         railDestinationPlaceholder: '例如 Brampton Intermodal Terminal',
         etaSourceTitle: '{{source}}，更新于 {{when}}',
         etaChecked: '上次查询 {{when}}',
-        source: { manual: '手动', maersk: 'Maersk', 'hapag-lloyd': 'Hapag-Lloyd', 'cma-cgm': 'CMA CGM', cn: 'CN', cpkc: 'CPKC' },
+        source: { manual: '手动', maersk: 'Maersk', 'hapag-lloyd': 'Hapag-Lloyd', 'cma-cgm': 'CMA CGM', cn: 'CN', cpkc: 'CPKC', terminal49: 'Terminal49' },
         entryTitle: '海关申报（交易号）',
         entryHelp: '在此输入 Candata 中的交易号（只需输入一次），并勾选该申报涵盖的集装箱，通常是全部集装箱。分批申报时，每个交易号分别保存一次。保存后会立即查询 CBSA 状态。',
         entryCovers: '该申报涵盖的集装箱',

@@ -59,7 +59,10 @@ const Header = ({ onNote }) => {
     : filterName;
 
     const { background, changeBackground  } = useContext(ThemeContext);
-    function ChangeColor (){     
+    // The toggle is a Link to "#"; without preventDefault the router navigates and drops
+    // the page's query string (e.g. ?main_id=…), so an open shipment page loses its id.
+    function ChangeColor (e){
+      if (e) e.preventDefault();
       if(background.value ==="light"){       
         changeBackground({ value: "dark", label: "Dark" });   
       }

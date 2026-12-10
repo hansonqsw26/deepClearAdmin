@@ -114,7 +114,14 @@ const EVENT_PATTERNS = [
     [/^Unassigned(?: \(was (.+)\))?\.$/, (m) => t('event.unassigned', { was: m[1] ? t('event.assignedWas', { name: m[1] }) : '' })],
     [/^(.+?) uploaded: (.+)$/s, (m) => (docKey(m[1]) ? t('event.docUploaded', { doc: docName(m[1]), name: m[2] }) : null)],
 ];
+/** Client portal: the client's own actions read "You …", not "Client …". */
+const OWN_EVENTS = {
+    'Client approved the draft entry (CAD).': 'event.cadApprovedYou',
+    'Client updated the shipment details.': 'event.clientUpdatedYou',
+};
+
 export function eventText(message) {
+    if (message && APP_ROLE === 'client' && OWN_EVENTS[message]) return t(OWN_EVENTS[message]);
     if (!message || !isZh()) return message;
     for (const [re, fn] of EVENT_PATTERNS) {
         const m = re.exec(message);

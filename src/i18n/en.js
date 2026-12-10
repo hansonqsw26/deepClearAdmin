@@ -203,7 +203,7 @@ const en = {
     },
 
     transport: { marine: 'Ocean', air: 'Air', rail: 'Rail', highway: 'Truck', unknown: 'Not given', other: 'Other' },
-    cad: { 0: 'Not uploaded', 1: 'Draft ready', 2: 'Approved by client' },
+    cad: { 0: 'Not uploaded', 1: 'Draft ready', 2: 'Confirmed by client' },
 
     container: {
         format: '4 letters and 7 digits, e.g. MSCU1234566.',
@@ -579,6 +579,12 @@ const en = {
         cadBannerTitle: 'Please confirm your customs entry (CAD)',
         cadBannerText: 'DeepClear prepared the customs entry (CAD) for this shipment. Open it, check the importer, goods, values and duties, then confirm. If something is wrong, send us a message instead.',
         cadQuestion: 'Something wrong? Message us',
+        cadClientDone: 'You confirmed this customs entry (CAD) on {{date}}. Nothing else to do.',
+        cadClientDoneNoDate: 'You confirmed this customs entry (CAD). Nothing else to do.',
+        cadAdminDone: 'The client confirmed this CAD on {{date}}.',
+        cadAdminDoneNoDate: 'The client confirmed this CAD.',
+        youAnswered: 'You answered on {{date}}. DeepClear will take it from here; nothing else is needed unless we ask again.',
+        cadConfirmedByYou: 'Confirmed by you',
         cadAdminWaiting: 'CAD sent to the client on {{when}}. Waiting for them to confirm it; nothing to do until then.',
         youAsked: 'You asked the client',
         askCad: 'Confirm the CAD',
@@ -646,6 +652,8 @@ const en = {
         opened: 'File opened by DeepClear.',
         cadApproved: 'Client approved the draft entry (CAD).',
         clientUpdated: 'Client updated the shipment details.',
+        cadApprovedYou: 'You confirmed the customs entry (CAD).',
+        clientUpdatedYou: 'You updated the shipment details.',
         containerAdded: 'Container {{n}} added.',
         containerRemoved: 'Container {{n}} removed.',
         docUploaded: '{{doc}} uploaded: {{name}}',

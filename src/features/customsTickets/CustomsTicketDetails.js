@@ -27,13 +27,16 @@ const CAD_DOCS = ['draft cad', 'release cad'];
  * The customs entry (CAD) on this file: the newest CAD document, whether the client
  * has confirmed it (a container at cad_status 2), and whether it still waits for them.
  */
-function cadState(ticket, documents, containers) {
+function cadState(ticket, documents, containers, timeline = []) {
     const files = documents.filter((d) => CAD_DOCS.includes(d.key))
         .flatMap((d) => d.files.map((f) => ({ ...f, key: d.key })))
         .sort((a, b) => String(b.create_date || '').localeCompare(String(a.create_date || '')) || b.file_id - a.file_id);
     const approved = containers.some((c) => Number(c.cad_status) >= 2);
     const open = !['completed', 'cancelled'].includes(ticket.stage);
-    return { latest: files[0] || null, approved, pending: open && files.length > 0 && !approved };
+    // When the client confirmed it: the newest "approved" line on the timeline.
+    const approvedEvent = approved ? [...timeline].filter((e) => /^Client approved the draft entry/.test(e.message || ''))
+        .sort((a, b) => b.event_id - a.event_id)[0] : null;
+    return { latest: files[0] || null, approved, approvedAt: approvedEvent ? approvedEvent.created_at : null, pending: open && files.length > 0 && !approved };
 }
 
 /** Stages after which a missing POA no longer blocks anything. */
@@ -149,7 +152,7 @@ export default function CustomsTicketDetails() {
     if (!data || !options) return <Page title={t('details.shipment')} back={back}><Spinner /></Page>;
 
     const { ticket, shipment, containers, documents, timeline } = data;
-    const cad = cadState(ticket, documents, containers);
+    const cad = cadState(ticket, documents, containers, timeline);
     /** Client: confirm the customs entry (CAD). */
     const approveCad = async () => {
         setApproving(true);
@@ -163,6 +166,9 @@ export default function CustomsTicketDetails() {
             setApproving(false);
         }
     };
+    // Client: their latest reply (message, upload, CAD confirmation) after the broker's "action needed" request.
+    const askEvent = timeline.filter((e) => e.event_type === 'stage' && e.stage === 'awaiting_client').sort((a, b) => b.event_id - a.event_id)[0];
+    const answer = askEvent ? timeline.filter((e) => e.actor_role === 'client' && e.event_id > askEvent.event_id).sort((a, b) => b.event_id - a.event_id)[0] : null;
     // Past the broker review (e.g. "Action needed" after release): the intake checklist no longer applies.
     const pastReview = stepIndex(ticket.stage, options.main_path, timeline) > options.main_path.indexOf('in_review');
     const mode = shipment.transport_mode;
@@ -225,9 +231,14 @@ export default function CustomsTicketDetails() {
                                     <div style={{ whiteSpace: 'pre-wrap' }}>{ticket.action_request.message}</div>
                                 </div>
                             )}
+                            {answer && !cad.pending && (
+                                <div className="dc-small" style={{ marginTop: 10 }} data-testid="you-answered">
+                                    <i className="fa-solid fa-circle-check" style={{ marginRight: 6 }} />{t('details.youAnswered', { date: formatDate(answer.created_at) })}
+                                </div>
+                            )}
                             <div className="dc-actions" style={{ marginTop: 10 }}>
                                 {cad.pending && <Button size="sm" busy={approving} icon="fa-solid fa-check" onClick={approveCad}>{t('details.approveDraft')}</Button>}
-                                <Button size="sm" variant={cad.pending ? 'secondary' : undefined} icon="fa-solid fa-arrow-up-from-bracket" onClick={() => jump('dc-documents')}>{t('details.uploadDocs')}</Button>
+                                <Button size="sm" variant={cad.pending || answer ? 'secondary' : undefined} icon="fa-solid fa-arrow-up-from-bracket" onClick={() => jump('dc-documents')}>{t('details.uploadDocs')}</Button>
                                 <Button size="sm" variant="secondary" icon="fa-regular fa-comment" onClick={() => jump('dc-timeline', true)}>{t('details.reply')}</Button>
                             </div>
                         </>
@@ -867,13 +878,15 @@ function CadCard({ cad, busy, onApprove }) {
     return (
         <Card title={t('details.cadTitle')} id="dc-cad">
             <p style={{ fontSize: 14, marginTop: 0 }}>
-                {IS_ADMIN ? t('details.cadAdmin') : t('details.cadClient')}
+                {cad.approved
+                    ? t(`details.${IS_ADMIN ? 'cadAdminDone' : 'cadClientDone'}${cad.approvedAt ? '' : 'NoDate'}`, { date: formatDate(cad.approvedAt) })
+                    : t(IS_ADMIN ? 'details.cadAdmin' : 'details.cadClient')}
             </p>
             <a className="dc-btn dc-btn-secondary dc-btn-block" href={cad.latest.file_link} onClick={documentClick(cad.latest.file_link)} target="_blank" rel="noreferrer" style={{ marginBottom: 10 }}>
                 <i className="fa-regular fa-file-pdf" /> {t('details.openDraft')}
             </a>
             {cad.approved ? (
-                <Badge tone="green">{CAD_STATUS[2]}</Badge>
+                <Badge tone="green"><i className="fa-solid fa-check" /> {IS_ADMIN ? CAD_STATUS[2] : t('details.cadConfirmedByYou')}</Badge>
             ) : IS_ADMIN ? (
                 <Badge tone="gray"><i className="fa-regular fa-hourglass-half" /> {t('details.waitingApproval')}</Badge>
             ) : (

@@ -303,6 +303,9 @@ export default function CustomsTicketDetails() {
                             onEnterManually={() => { setEntrySignal((n) => n + 1); jump('dc-containers'); }}
                             onSaved={() => { load(); readCad(cadScan.file_id, false); }} />
                     )}
+                    {(!mode || mode === 'marine' || mode === 'rail') && containers.length > 0 && (
+                        <TrackingCard shipment={shipment} containers={containers} ticket={ticket} onSaved={load} />
+                    )}
                     <ShipmentCard shipment={shipment} ticket={ticket} canEdit={data.can_edit} options={options} onSaved={load} editSignal={editSignal} />
                     <ContainersCard containers={containers} ticket={ticket} mode={mode} canEdit={data.can_edit} options={options} onSaved={load}
                         tariffLines={IS_ADMIN && data.ai ? data.ai.tariff_lines : null} onTariff={() => jump('dc-tariff')}
@@ -462,14 +465,13 @@ function ContainersCard({ containers, ticket, mode, canEdit, options, onSaved, t
     const [saving, setSaving] = useState(false);
     const [entry, setEntry] = useState(null); // { txn, ids: Set } while the customs-entry panel is open
 
-    const [refreshing, setRefreshing] = useState(false);
 
     const startEdit = (c) => {
         setEntry(null);
         setForm(c ? {
             container_number: c.container_number || '', size_type: c.size_type || '', seal_number: c.seal_number || '',
             transaction_number: c.transaction_number || '', destination: c.destination || '', eta: toLocalInput(c.eta),
-            vessel_eta: toLocalInput(c.vessel_eta), port_eta: toLocalInput(c.port_eta), rail_eta: toLocalInput(c.rail_eta),
+            vessel_eta: typedEta(c, 'vessel'), port_eta: typedEta(c, 'port'), rail_eta: typedEta(c, 'rail'),
             rail_carrier: c.rail_carrier || '', rail_destination: c.rail_destination || '',
         } : {
             container_number: '', size_type: '40HC', seal_number: '', transaction_number: '', destination: '', eta: '',
@@ -545,25 +547,11 @@ function ContainersCard({ containers, ticket, mode, canEdit, options, onSaved, t
             setSaving(false);
         }
     };
-    /* Ask the official ETA sources now (admin). */
-    const refreshEtas = async () => {
-        setRefreshing(true);
-        try {
-            const r = await customsApi.refreshEtas(ticket.main_id);
-            const connected = r.sources && (r.sources.carriers.length + r.sources.railways.length) > 0;
-            if (!connected) toast.error(t('details.etasNoSource'));
-            else if (r.changed) toast.success(t('details.etasRefreshed', { count: r.changed }));
-            else toast.success(t('details.etasNoChange'));
-            onSaved();
-        } catch (e) {
-            toast.error(e.message);
-        } finally {
-            setRefreshing(false);
-        }
-    };
+    const [refreshing, refreshEtas] = useEtaRefresh(ticket, onSaved);
     const etaNotes = IS_ADMIN ? [...new Set(containers.map((c) => c.eta_check_note).filter(Boolean))] : [];
     const lastCheck = containers.map((c) => c.eta_checked_at).filter(Boolean).sort().pop();
 
+    const editingRow = containers.find((x) => x.container_id === editing) || {};
     const missingTxn = containers.filter((c) => !c.transaction_number).length;
     const closed = ['invoiced', 'completed', 'cancelled'].includes(ticket.stage);
     const showMissing = IS_ADMIN && missingTxn > 0 && !closed && ticket.stage !== 'submitted';
@@ -694,14 +682,14 @@ function ContainersCard({ containers, ticket, mode, canEdit, options, onSaved, t
                             <div className="dc-section-title" style={{ marginTop: 16 }}>{t('details.etasTitle')}</div>
                             <p className="dc-small dc-muted" style={{ marginTop: 0 }}>{t('details.etasHelp')}</p>
                             <div className="dc-grid dc-grid-3">
-                                <Field label={t('details.etaVessel')} name="vessel_eta" type="datetime-local" value={form.vessel_eta} error={errors.vessel_eta}
+                                <Field label={t('details.etaVessel')} name="vessel_eta" type="datetime-local" value={form.vessel_eta} error={errors.vessel_eta} hint={<TrackedHint c={editingRow} kind="vessel" typed={form.vessel_eta} />}
                                     onChange={(e) => setForm((f) => ({ ...f, vessel_eta: e.target.value }))} />
-                                <Field label={t('details.etaPort')} name="port_eta" type="datetime-local" value={form.port_eta} error={errors.port_eta}
+                                <Field label={t('details.etaPort')} name="port_eta" type="datetime-local" value={form.port_eta} error={errors.port_eta} hint={<TrackedHint c={editingRow} kind="port" typed={form.port_eta} />}
                                     onChange={(e) => setForm((f) => ({ ...f, port_eta: e.target.value }))} />
                                 <Field label={t('details.railCarrier')} name="rail_carrier" as="select" value={form.rail_carrier} error={errors.rail_carrier}
                                     onChange={(e) => setForm((f) => ({ ...f, rail_carrier: e.target.value }))}
                                     options={[{ value: '', label: t('details.railCarrierNone') }, { value: 'CN', label: 'CN (Canadian National)' }, { value: 'CPKC', label: 'CPKC (Canadian Pacific Kansas City)' }]} />
-                                <Field label={t('details.etaRail')} name="rail_eta" type="datetime-local" value={form.rail_eta} error={errors.rail_eta}
+                                <Field label={t('details.etaRail')} name="rail_eta" type="datetime-local" value={form.rail_eta} error={errors.rail_eta} hint={<TrackedHint c={editingRow} kind="rail" typed={form.rail_eta} />}
                                     onChange={(e) => setForm((f) => ({ ...f, rail_eta: e.target.value }))} />
                                 <Field label={t('details.railDestination')} name="rail_destination" value={form.rail_destination} placeholder={t('details.railDestinationPlaceholder')}
                                     onChange={(e) => setForm((f) => ({ ...f, rail_destination: e.target.value }))} />
@@ -720,6 +708,140 @@ function ContainersCard({ containers, ticket, mode, canEdit, options, onSaved, t
 
 /** The three tracked ETAs of one container, each with where it came from. */
 const ETA_FIELDS = ['vessel_eta', 'port_eta', 'rail_eta'];
+
+/** Was this ETA found by tracking (carrier, Terminal49, railway) rather than typed? */
+const isTracked = (c, kind) => Boolean(c[`${kind}_eta`] && c[`${kind}_eta_source`] && c[`${kind}_eta_source`] !== 'manual');
+
+/** What goes in the edit box: only a date someone typed. Tracked dates are shown under the box. */
+const typedEta = (c, kind) => (isTracked(c, kind) ? '' : toLocalInput(c[`${kind}_eta`]));
+
+/** "today", "in 3 days", "2 days ago" for an ETA. */
+function relDay(value, t) {
+    if (!value) return '';
+    const d = new Date(String(value).replace(' ', 'T'));
+    if (Number.isNaN(d.getTime())) return '';
+    const day = (x) => Math.floor((x.getTime() - x.getTimezoneOffset() * 60000) / 86400000);
+    const n = day(d) - day(new Date());
+    if (n === 0) return t('details.relToday');
+    if (n === 1) return t('details.relTomorrow');
+    if (n === -1) return t('details.relYesterday');
+    return n > 0 ? t('details.relInDays', { n }) : t('details.relDaysAgo', { n: -n });
+}
+
+/** Under an ETA box in the edit form: what tracking found, and what typing does. */
+function TrackedHint({ c, kind, typed }) {
+    const { t } = useTranslation();
+    if (isTracked(c, kind)) {
+        const source = t(`details.source.${c[`${kind}_eta_source`]}`, { defaultValue: c[`${kind}_eta_source`] });
+        return (
+            <span>
+                <i className="fa-solid fa-satellite-dish" style={{ marginRight: 4 }} />
+                {t('details.etaTrackedHint', { source, when: formatDate(c[`${kind}_eta`], true), ago: timeAgo(c[`${kind}_eta_updated_at`]) })}
+            </span>
+        );
+    }
+    if (typed && c[`${kind}_eta_source`] === 'manual') return <span>{t('details.etaTypedHint')}</span>;
+    return null;
+}
+
+/** Ask the official ETA sources now (admin "Refresh ETAs"). */
+function useEtaRefresh(ticket, onSaved) {
+    const { t } = useTranslation();
+    const toast = useToast();
+    const [refreshing, setRefreshing] = useState(false);
+    const refresh = async () => {
+        setRefreshing(true);
+        try {
+            const r = await customsApi.refreshEtas(ticket.main_id);
+            const connected = r.sources && (r.sources.carriers.length + r.sources.railways.length) > 0;
+            if (!connected) toast.error(t('details.etasNoSource'));
+            else if (r.changed) toast.success(t('details.etasRefreshed', { count: r.changed }));
+            else toast.success(t('details.etasNoChange'));
+            onSaved();
+        } catch (e) {
+            toast.error(e.message);
+        } finally {
+            setRefreshing(false);
+        }
+    };
+    return [refreshing, refresh];
+}
+
+/** One ETA on the tracking card: date, how far off, and where it came from. */
+function TrackTile({ icon, label, when, source, updated, place }) {
+    const { t } = useTranslation();
+    return (
+        <div style={{ border: '1px solid var(--dc-line)', borderRadius: 10, padding: '10px 12px', minWidth: 0 }}>
+            <div className="dc-small dc-muted"><i className={icon} style={{ marginRight: 6 }} />{label}</div>
+            {when ? (
+                <>
+                    <div className="dc-strong" style={{ fontSize: 16, marginTop: 2 }}>{formatDate(when, true)}</div>
+                    <div className="dc-small dc-muted">{relDay(when, t)}{place ? ` · ${t('details.etaTo', { place })}` : ''}</div>
+                    {source && (
+                        <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 4 }}>
+                            <EtaSource source={source} updatedAt={updated} />
+                            {updated && <span className="dc-small dc-muted">{t('details.trackUpdated', { ago: timeAgo(updated) })}</span>}
+                        </div>
+                    )}
+                </>
+            ) : (
+                <div className="dc-muted" style={{ marginTop: 2 }}>{t('details.trackNotYet')}{place ? ` · ${t('details.etaTo', { place })}` : ''}</div>
+            )}
+        </div>
+    );
+}
+
+/** Vessel, carrier and the tracked ETAs of every container, at the top of the file. */
+function TrackingCard({ shipment, containers, ticket, onSaved }) {
+    const { t } = useTranslation();
+    const [refreshing, refresh] = useEtaRefresh(ticket, onSaved);
+    const closed = ['invoiced', 'completed', 'cancelled'].includes(ticket.stage);
+    const vessel = [shipment.vessel_name, shipment.voyage_number && t('details.trackVoyage', { voyage: shipment.voyage_number })].filter(Boolean).join(' · ');
+    const anyEta = containers.some((c) => c.vessel_eta || c.port_eta || c.rail_eta);
+    const notes = IS_ADMIN ? [...new Set(containers.map((c) => c.eta_check_note).filter(Boolean))] : [];
+    const lastCheck = containers.map((c) => c.eta_checked_at).filter(Boolean).sort().pop();
+    return (
+        <Card
+            id="dc-tracking"
+            title={t('details.tracking')}
+            sub={t('details.trackingSub')}
+            actions={IS_ADMIN && !closed && <Button variant="secondary" size="sm" icon="fa-solid fa-rotate" busy={refreshing} onClick={refresh}>{t('details.refreshEtas')}</Button>}
+        >
+            <dl className="dc-kv">
+                <div>
+                    <dt>{t('details.trackVessel')}</dt>
+                    <dd>{vessel || <span className="dc-muted">{t('details.trackNotYet')}</span>}</dd>
+                </div>
+                <div>
+                    <dt>{t('field.carrier')}</dt>
+                    <dd>{shipment.carrier_name || <span className="dc-muted">{t('details.trackNotYet')}</span>}</dd>
+                </div>
+            </dl>
+            {!anyEta && (
+                <div className="dc-alert dc-tone-blue" style={{ marginTop: 12 }}>
+                    <i className="fa-solid fa-satellite-dish" style={{ marginRight: 8 }} />{t('details.trackWaiting')}
+                </div>
+            )}
+            {anyEta && containers.map((c) => (
+                <div key={c.container_id} style={{ marginTop: 14 }}>
+                    {containers.length > 1 && <div className="dc-small dc-strong dc-mono" style={{ marginBottom: 6 }}>{c.container_number || '—'}</div>}
+                    <div className="dc-grid dc-grid-3" style={{ gap: 10 }}>
+                        <TrackTile icon="fa-solid fa-ship" label={t('details.trackVesselEta')} when={c.vessel_eta} source={c.vessel_eta_source} updated={c.vessel_eta_updated_at} />
+                        <TrackTile icon="fa-solid fa-anchor" label={t('details.trackPortEta')} when={c.port_eta} source={c.port_eta_source} updated={c.port_eta_updated_at} />
+                        <TrackTile icon="fa-solid fa-train" label={c.rail_carrier ? t('details.etaRailBy', { carrier: c.rail_carrier }) : t('details.etaRail')}
+                            when={c.rail_eta} source={c.rail_eta_source} updated={c.rail_eta_updated_at} place={c.rail_destination} />
+                    </div>
+                </div>
+            ))}
+            {IS_ADMIN && (lastCheck || notes.length > 0) && (
+                <div className="dc-small dc-muted" style={{ marginTop: 12 }}>
+                    {lastCheck && t('details.etaChecked', { when: formatDate(lastCheck, true) })}
+                    {notes.length > 0 && <span>{lastCheck ? ' · ' : ''}{notes.join(' ')}</span>}
+                </div>
+            )}
+        </Card>
+    );
+}
 
 function EtaSource({ source, updatedAt }) {
     const { t } = useTranslation();

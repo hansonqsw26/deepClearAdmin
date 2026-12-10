@@ -471,7 +471,7 @@ function ContainersCard({ containers, ticket, mode, canEdit, options, onSaved, t
         setForm(c ? {
             container_number: c.container_number || '', size_type: c.size_type || '', seal_number: c.seal_number || '',
             transaction_number: c.transaction_number || '', destination: c.destination || '', eta: toLocalInput(c.eta),
-            vessel_eta: typedEta(c, 'vessel'), port_eta: typedEta(c, 'port'), rail_eta: typedEta(c, 'rail'),
+            vessel_eta: toLocalInput(c.vessel_eta), port_eta: toLocalInput(c.port_eta), rail_eta: toLocalInput(c.rail_eta),
             rail_carrier: c.rail_carrier || '', rail_destination: c.rail_destination || '',
         } : {
             container_number: '', size_type: '40HC', seal_number: '', transaction_number: '', destination: '', eta: '',
@@ -682,14 +682,14 @@ function ContainersCard({ containers, ticket, mode, canEdit, options, onSaved, t
                             <div className="dc-section-title" style={{ marginTop: 16 }}>{t('details.etasTitle')}</div>
                             <p className="dc-small dc-muted" style={{ marginTop: 0 }}>{t('details.etasHelp')}</p>
                             <div className="dc-grid dc-grid-3">
-                                <Field label={t('details.etaVessel')} name="vessel_eta" type="datetime-local" value={form.vessel_eta} error={errors.vessel_eta} hint={<TrackedHint c={editingRow} kind="vessel" typed={form.vessel_eta} />}
+                                <Field label={t('details.etaVessel')} name="vessel_eta" type="datetime-local" value={form.vessel_eta} error={errors.vessel_eta} hint={<EtaBoxHint c={editingRow} kind="vessel" value={form.vessel_eta} onReset={(v) => setForm((f) => ({ ...f, vessel_eta: v }))} />}
                                     onChange={(e) => setForm((f) => ({ ...f, vessel_eta: e.target.value }))} />
-                                <Field label={t('details.etaPort')} name="port_eta" type="datetime-local" value={form.port_eta} error={errors.port_eta} hint={<TrackedHint c={editingRow} kind="port" typed={form.port_eta} />}
+                                <Field label={t('details.etaPort')} name="port_eta" type="datetime-local" value={form.port_eta} error={errors.port_eta} hint={<EtaBoxHint c={editingRow} kind="port" value={form.port_eta} onReset={(v) => setForm((f) => ({ ...f, port_eta: v }))} />}
                                     onChange={(e) => setForm((f) => ({ ...f, port_eta: e.target.value }))} />
                                 <Field label={t('details.railCarrier')} name="rail_carrier" as="select" value={form.rail_carrier} error={errors.rail_carrier}
                                     onChange={(e) => setForm((f) => ({ ...f, rail_carrier: e.target.value }))}
                                     options={[{ value: '', label: t('details.railCarrierNone') }, { value: 'CN', label: 'CN (Canadian National)' }, { value: 'CPKC', label: 'CPKC (Canadian Pacific Kansas City)' }]} />
-                                <Field label={t('details.etaRail')} name="rail_eta" type="datetime-local" value={form.rail_eta} error={errors.rail_eta} hint={<TrackedHint c={editingRow} kind="rail" typed={form.rail_eta} />}
+                                <Field label={t('details.etaRail')} name="rail_eta" type="datetime-local" value={form.rail_eta} error={errors.rail_eta} hint={<EtaBoxHint c={editingRow} kind="rail" value={form.rail_eta} onReset={(v) => setForm((f) => ({ ...f, rail_eta: v }))} />}
                                     onChange={(e) => setForm((f) => ({ ...f, rail_eta: e.target.value }))} />
                                 <Field label={t('details.railDestination')} name="rail_destination" value={form.rail_destination} placeholder={t('details.railDestinationPlaceholder')}
                                     onChange={(e) => setForm((f) => ({ ...f, rail_destination: e.target.value }))} />
@@ -715,9 +715,6 @@ const TRACKING_ACTORS = ['Auto-tracking', 'Terminal49', 'Maersk', 'Hapag-Lloyd',
 /** Was this ETA found by tracking (shipping line, railway) rather than typed? */
 const isTracked = (c, kind) => Boolean(c[`${kind}_eta`] && c[`${kind}_eta_source`] && c[`${kind}_eta_source`] !== 'manual');
 
-/** What goes in the edit box: only a date someone typed. Tracked dates are shown under the box. */
-const typedEta = (c, kind) => (isTracked(c, kind) ? '' : toLocalInput(c[`${kind}_eta`]));
-
 /** "today", "in 3 days", "2 days ago" for an ETA. */
 function relDay(value, t) {
     if (!value) return '';
@@ -731,18 +728,38 @@ function relDay(value, t) {
     return n > 0 ? t('details.relInDays', { n }) : t('details.relDaysAgo', { n: -n });
 }
 
-/** Under an ETA box in the edit form: what tracking found, and what typing does. */
-function TrackedHint({ c, kind, typed }) {
+/**
+ * Under an ETA box in the edit form. The box is prefilled with the stored date;
+ * saving it unchanged keeps it auto-tracked (the API drops unchanged values).
+ *   - unchanged tracked date        -> "Auto-tracked"
+ *   - a date staff typed or changed -> "Entered by staff" + "Reset to tracking"
+ *   - a typed date being reset      -> tracking fills it in after saving
+ */
+function EtaBoxHint({ c, kind, value, onReset }) {
     const { t } = useTranslation();
-    if (isTracked(c, kind)) {
+    const tracked = isTracked(c, kind);
+    const stored = toLocalInput(c[`${kind}_eta`]);
+    const typedBefore = c[`${kind}_eta_source`] === 'manual' && Boolean(stored);
+    if (tracked && value === stored) return <Badge tone="blue" plain>{t('details.badgeAuto')}</Badge>;
+    if (value && (value !== stored || typedBefore)) {
         return (
-            <span>
-                <i className="fa-solid fa-satellite-dish" style={{ marginRight: 4 }} />
-                {t('details.etaTrackedHint', { when: formatDate(c[`${kind}_eta`], true), ago: timeAgo(c[`${kind}_eta_updated_at`]) })}
+            <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <Badge plain>{t('details.badgeStaff')}</Badge>
+                {(tracked || typedBefore) && (
+                    <button type="button" className="dc-link" onClick={() => onReset(tracked ? stored : '')}>{t('details.resetTracking')}</button>
+                )}
             </span>
         );
     }
-    if (typed && c[`${kind}_eta_source`] === 'manual') return <span>{t('details.etaTypedHint')}</span>;
+    if (!value && typedBefore) return <span>{t('details.resetOnSave')}</span>;
+    if (!value && tracked) {
+        return (
+            <span>
+                {t('details.keptTracked', { when: formatDate(c[`${kind}_eta`], true) })}{' '}
+                <button type="button" className="dc-link" onClick={() => onReset(stored)}>{t('details.undo')}</button>
+            </span>
+        );
+    }
     return null;
 }
 

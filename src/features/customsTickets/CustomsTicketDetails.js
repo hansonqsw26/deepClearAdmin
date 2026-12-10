@@ -11,7 +11,7 @@ import { docHint, docName, eventText, locale, stageName, t as i18nT } from '../.
 import { Badge, Button, Card, DropZone, EmptyState, Field, Page, Spinner, display, formatDate, timeAgo, toTorontoInput, useToast } from '../../ui/components';
 import { customsApi, IS_ADMIN } from './customs.api';
 import { documentClick } from '../../api/files';
-import { CbsaBadge, PortOfEntryField, StageBadge, StageStepper } from './CustomsBits';
+import { CbsaBadge, PortOfEntryField, StageBadge, StageStepper, lastMainStage, stepIndex } from './CustomsBits';
 import { PoaBadge, PoaUpload, canManageAccounts, poaNeedsAction } from './Importers';
 import { AssigneePicker, canAssign } from './Assignee';
 import { CheckCard, ReadPanel, aiApi, canRead } from './DocumentAi';
@@ -19,6 +19,22 @@ import { TariffCard, TariffStatus } from './Tariff';
 import { EntryChecksCard, EntryChecksStatus } from './EntryChecks';
 import { CadScanPanel, cadApi, canReadCad } from './CadTransactions';
 import { CAD_STATUS, COUNTRIES, CURRENCIES, STAGE_TONE, TRANSPORT_ICONS, TRANSPORT_LABELS, checkContainer, countryName, portName, useCustomsOptions } from './customsMeta';
+
+/** Documents that carry the customs entry (CAD) DeepClear shares with the client. */
+const CAD_DOCS = ['draft cad', 'release cad'];
+
+/**
+ * The customs entry (CAD) on this file: the newest CAD document, whether the client
+ * has confirmed it (a container at cad_status 2), and whether it still waits for them.
+ */
+function cadState(ticket, documents, containers) {
+    const files = documents.filter((d) => CAD_DOCS.includes(d.key))
+        .flatMap((d) => d.files.map((f) => ({ ...f, key: d.key })))
+        .sort((a, b) => String(b.create_date || '').localeCompare(String(a.create_date || '')) || b.file_id - a.file_id);
+    const approved = containers.some((c) => Number(c.cad_status) >= 2);
+    const open = !['completed', 'cancelled'].includes(ticket.stage);
+    return { latest: files[0] || null, approved, pending: open && files.length > 0 && !approved };
+}
 
 /** Stages after which a missing POA no longer blocks anything. */
 const DONE_STAGES = ['released', 'accounted', 'invoiced', 'completed', 'cancelled'];
@@ -72,6 +88,7 @@ export default function CustomsTicketDetails() {
     const [data, setData] = useState(null);
     const [error, setError] = useState('');
     const [editSignal, setEditSignal] = useState(0); // "add it in the shipment details" opens the edit form
+    const [approving, setApproving] = useState(false);
     const [entryChecks, setEntryChecks] = useState(null); // { open, problems, checked } from the value and description checks
     const [version, setVersion] = useState(0); // bumps on every reload, so the document check knows it is stale
     const [aiRead, setAiRead] = useState(null); // staff: what the AI read from one document
@@ -132,6 +149,22 @@ export default function CustomsTicketDetails() {
     if (!data || !options) return <Page title={t('details.shipment')} back={back}><Spinner /></Page>;
 
     const { ticket, shipment, containers, documents, timeline } = data;
+    const cad = cadState(ticket, documents, containers);
+    /** Client: confirm the customs entry (CAD). */
+    const approveCad = async () => {
+        setApproving(true);
+        try {
+            await customsApi.update(ticket.main_id, { cad_status: 2 });
+            toast.success(t('details.approved'));
+            load();
+        } catch (e) {
+            toast.error(e.message);
+        } finally {
+            setApproving(false);
+        }
+    };
+    // Past the broker review (e.g. "Action needed" after release): the intake checklist no longer applies.
+    const pastReview = stepIndex(ticket.stage, options.main_path, timeline) > options.main_path.indexOf('in_review');
     const mode = shipment.transport_mode;
     // Value and description checks matter until the entry is accounted for.
     const showEntryChecks = !['accounted', 'invoiced', 'completed', 'cancelled'].includes(ticket.stage);
@@ -161,7 +194,29 @@ export default function CustomsTicketDetails() {
             back={back}
         >
             <Card>
-                <StageStepper stage={ticket.stage} stages={options.stages} mainPath={options.main_path}>
+                {!IS_ADMIN && cad.pending && (
+                    <div className="dc-alert dc-tone-amber dc-cad-banner" data-testid="cad-banner">
+                        <i className="fa-solid fa-file-signature dc-cad-banner-icon" />
+                        <div style={{ flex: '1 1 260px' }}>
+                            <div className="dc-strong">{t('details.cadBannerTitle')}</div>
+                            <div className="dc-small">{t('details.cadBannerText')}</div>
+                        </div>
+                        <div className="dc-actions">
+                            <a className="dc-btn dc-btn-secondary" href={cad.latest.file_link} onClick={documentClick(cad.latest.file_link)} target="_blank" rel="noreferrer">
+                                <i className="fa-regular fa-file-pdf" /> {t('details.openDraft')}
+                            </a>
+                            <Button busy={approving} icon="fa-solid fa-check" onClick={approveCad}>{t('details.approveDraft')}</Button>
+                        </div>
+                        <button type="button" className="dc-link dc-small" style={{ flexBasis: '100%', textAlign: 'left' }} onClick={() => jump('dc-timeline', true)}>{t('details.cadQuestion')}</button>
+                    </div>
+                )}
+                <StageStepper stage={ticket.stage} stages={options.stages} mainPath={options.main_path} timeline={timeline}>
+                    {IS_ADMIN && ticket.stage === 'awaiting_client' && ticket.action_request && (
+                        <div className="dc-request">
+                            <div className="dc-small dc-strong">{t('details.youAsked')}</div>
+                            <div style={{ whiteSpace: 'pre-wrap' }}>{ticket.action_request.message}</div>
+                        </div>
+                    )}
                     {!IS_ADMIN && ticket.stage === 'awaiting_client' && (
                         <>
                             {ticket.action_request && (
@@ -171,7 +226,8 @@ export default function CustomsTicketDetails() {
                                 </div>
                             )}
                             <div className="dc-actions" style={{ marginTop: 10 }}>
-                                <Button size="sm" icon="fa-solid fa-arrow-up-from-bracket" onClick={() => jump('dc-documents')}>{t('details.uploadDocs')}</Button>
+                                {cad.pending && <Button size="sm" busy={approving} icon="fa-solid fa-check" onClick={approveCad}>{t('details.approveDraft')}</Button>}
+                                <Button size="sm" variant={cad.pending ? 'secondary' : undefined} icon="fa-solid fa-arrow-up-from-bracket" onClick={() => jump('dc-documents')}>{t('details.uploadDocs')}</Button>
                                 <Button size="sm" variant="secondary" icon="fa-regular fa-comment" onClick={() => jump('dc-timeline', true)}>{t('details.reply')}</Button>
                             </div>
                         </>
@@ -187,6 +243,15 @@ export default function CustomsTicketDetails() {
                             onChange={load}
                         />
                         {!canAssign() && <span className="dc-small dc-muted">{t('assign.onlyFull')}</span>}
+                    </div>
+                )}
+                {IS_ADMIN && cad.pending && !ticket.client_replied && (
+                    <div className="dc-alert dc-tone-gray" style={{ marginTop: 12, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }} data-testid="cad-waiting">
+                        <i className="fa-regular fa-hourglass-half" />
+                        <span style={{ flex: '1 1 220px' }}>{t('details.cadAdminWaiting', { when: formatDate(cad.latest.create_date) })}</span>
+                        <a className="dc-btn dc-btn-secondary dc-btn-sm" href={cad.latest.file_link} onClick={documentClick(cad.latest.file_link)} target="_blank" rel="noreferrer">
+                            <i className="fa-regular fa-file-pdf" /> {t('details.openDraft')}
+                        </a>
                     </div>
                 )}
                 {IS_ADMIN && ticket.client_replied && (
@@ -244,13 +309,13 @@ export default function CustomsTicketDetails() {
                         cadReadingId={cadReadingId} onReadCad={(f) => readCad(f.file_id)} onCadUploaded={showCadScan} />
                 </div>
                 <div>
-                    <NeedsCard readiness={data.readiness} ticket={ticket} canEdit={data.can_edit}
+                    <NeedsCard readiness={data.readiness} ticket={ticket} canEdit={data.can_edit} pastReview={pastReview}
                         onUpload={() => jump('dc-documents')} onEdit={() => { setEditSignal((n) => n + 1); jump('dc-shipment'); }} />
                     {IS_ADMIN && !['completed', 'cancelled'].includes(ticket.stage) && (
                         <CheckCard ticket={ticket} aiEnabled={Boolean(data.ai && data.ai.enabled)} refreshKey={version} onSent={load} />
                     )}
-                    {IS_ADMIN && <StageCard ticket={ticket} options={options} documents={documents} readiness={data.readiness} onSaved={load} />}
-                    <CadCard ticket={ticket} containers={containers} documents={documents} onSaved={load} toast={toast} />
+                    {IS_ADMIN && <StageCard ticket={ticket} options={options} documents={documents} readiness={data.readiness} cad={cad} timeline={timeline} onSaved={load} />}
+                    <CadCard cad={cad} busy={approving} onApprove={approveCad} />
                     <TimelineCard timeline={timeline} ticket={ticket} onSaved={load} />
                 </div>
             </div>
@@ -796,43 +861,23 @@ function DocumentsCard({ documents, ticket, onSaved, ai, readingId, onRead, cadR
 
 /* -------------------------------------------------------------- CAD review */
 
-function CadCard({ ticket, containers, documents, onSaved, toast }) {
+function CadCard({ cad, busy, onApprove }) {
     const { t } = useTranslation();
-    const draft = documents.find((d) => d.key === 'draft cad');
-    const cad = containers.reduce((max, c) => Math.max(max, Number(c.cad_status) || 0), 0);
-    const [busy, setBusy] = useState(false);
-    if (!draft || !draft.received) return null;
-
-    const approve = async () => {
-        setBusy(true);
-        try {
-            await customsApi.update(ticket.main_id, { cad_status: 2 });
-            toast.success(t('details.approved'));
-            onSaved();
-        } catch (e) {
-            toast.error(e.message);
-        } finally {
-            setBusy(false);
-        }
-    };
-
-    const latest = draft.files[0];
+    if (!cad.latest) return null;
     return (
-        <Card title={t('details.cadTitle')}>
+        <Card title={t('details.cadTitle')} id="dc-cad">
             <p style={{ fontSize: 14, marginTop: 0 }}>
                 {IS_ADMIN ? t('details.cadAdmin') : t('details.cadClient')}
             </p>
-            {latest && (
-                <a className="dc-btn dc-btn-secondary dc-btn-block" href={latest.file_link} onClick={documentClick(latest.file_link)} target="_blank" rel="noreferrer" style={{ marginBottom: 10 }}>
-                    <i className="fa-regular fa-file-pdf" /> {t('details.openDraft')}
-                </a>
-            )}
-            {cad >= 2 ? (
+            <a className="dc-btn dc-btn-secondary dc-btn-block" href={cad.latest.file_link} onClick={documentClick(cad.latest.file_link)} target="_blank" rel="noreferrer" style={{ marginBottom: 10 }}>
+                <i className="fa-regular fa-file-pdf" /> {t('details.openDraft')}
+            </a>
+            {cad.approved ? (
                 <Badge tone="green">{CAD_STATUS[2]}</Badge>
             ) : IS_ADMIN ? (
-                <Badge tone="amber">{t('details.waitingApproval')}</Badge>
+                <Badge tone="gray"><i className="fa-regular fa-hourglass-half" /> {t('details.waitingApproval')}</Badge>
             ) : (
-                <Button block busy={busy} icon="fa-solid fa-check" onClick={approve}>{t('details.approveDraft')}</Button>
+                <Button block busy={busy} icon="fa-solid fa-check" onClick={onApprove}>{t('details.approveDraft')}</Button>
             )}
         </Card>
     );
@@ -849,9 +894,9 @@ const needName = (key) => (['commercial invoice', 'packing list', 'bill of ladin
  * What the file still needs. Clients see only what they can provide, with a
  * button to do it; staff see everything, grouped by when it is needed.
  */
-function NeedsCard({ readiness, ticket, canEdit, onUpload, onEdit }) {
+function NeedsCard({ readiness, ticket, canEdit, pastReview, onUpload, onEdit }) {
     const { t } = useTranslation();
-    if (!readiness || !NEEDS_STAGES.includes(ticket.stage)) return null;
+    if (!readiness || !NEEDS_STAGES.includes(ticket.stage) || pastReview) return null;
     const items = IS_ADMIN ? readiness.items : readiness.items.filter((i) => !i.done && i.who === 'client');
     if (!IS_ADMIN && !items.length) return null;
     const action = (i) => {
@@ -900,7 +945,7 @@ function NeedsCard({ readiness, ticket, canEdit, onUpload, onEdit }) {
 
 /* ------------------------------------------------------------- stage (admin) */
 
-function StageCard({ ticket, options, documents, readiness, onSaved }) {
+function StageCard({ ticket, options, documents, readiness, cad, timeline, onSaved }) {
     const { t } = useTranslation();
     const toast = useToast();
     const [stage, setStage] = useState(ticket.stage);
@@ -923,13 +968,21 @@ function StageCard({ ticket, options, documents, readiness, onSaved }) {
     };
 
     const path = options.main_path;
-    // From "action needed" the next step is back to the review; an exam continues to release.
-    const next = ticket.stage === 'awaiting_client' ? 'in_review' : path[path.indexOf(ticket.stage === 'cbsa_exam' ? 'release_requested' : ticket.stage) + 1];
+    // From "action needed" the next step is back where the file was (the review, or e.g. released
+    // when the client was asked to confirm the CAD); an exam continues to release.
+    const before = lastMainStage(path, timeline);
+    const back = before && path.indexOf(before) > path.indexOf('in_review') ? before : 'in_review';
+    const next = ticket.stage === 'awaiting_client' ? back : path[path.indexOf(ticket.stage === 'cbsa_exam' ? 'release_requested' : ticket.stage) + 1];
     // Documents the client could still send, offered when asking the client for something.
     const askable = documents.filter((d) => d.requirement !== 'broker' && !d.received);
     const ask = (d) => {
         const name = docName(d.key);
         setMessage((m) => (m.includes(name) ? m : (m ? `${m.trim()} ` : '') + t('details.askForMessage', { list: name })));
+    };
+    // A CAD the client has not confirmed yet can be asked for like a document.
+    const askCad = () => {
+        const line = t('details.askCadMessage');
+        setMessage((m) => (m.includes(line) ? m : (m ? `${m.trim()} ` : '') + line));
     };
     const nextLabel = next && stageName(next, options.stages.find((s) => s.key === next).label);
     // Before asking CBSA for release, say what is still open (a reminder, not a block: Candata is the system of record).
@@ -950,10 +1003,13 @@ function StageCard({ ticket, options, documents, readiness, onSaved }) {
             <div className="dc-grid" style={{ gap: 12 }}>
                 <Field label={t('details.orSet')} name="stage" as="select" value={stage} onChange={(e) => setStage(e.target.value)}
                     options={options.stages.map((s) => ({ value: s.key, label: stageName(s.key, s.label) }))} />
-                {stage === 'awaiting_client' && askable.length > 0 && (
+                {stage === 'awaiting_client' && (askable.length > 0 || cad.pending) && (
                     <div>
                         <div className="dc-small dc-muted" style={{ marginBottom: 6 }}>{t('details.askFor')}</div>
                         <div className="dc-chips" style={{ padding: 0 }}>
+                            {cad.pending && (
+                                <button type="button" className="dc-chip" onClick={askCad}><i className="fa-solid fa-file-signature" /> {t('details.askCad')}</button>
+                            )}
                             {askable.map((d) => (
                                 <button key={d.key} type="button" className="dc-chip" onClick={() => ask(d)}>{docName(d.key)}</button>
                             ))}

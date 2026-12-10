@@ -10,6 +10,7 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import en from './en';
 import zh from './zh';
+import { APP_ROLE } from '../config/env';
 
 export const LANGUAGES = ['en', 'zh'];
 const STORE_KEY = 'dc-lang';
@@ -57,7 +58,15 @@ export const setLanguage = (lng) => i18n.changeLanguage(lng);
 
 /* -------------------------------------------- vocabulary that comes from the API */
 
-export const stageName = (key, fallback) => (key ? t(`stage.${key}.label`, { defaultValue: fallback || key }) : fallback || '');
+export const stageName = (key, fallback) => {
+    if (!key) return fallback || '';
+    // Staff portal: "Action needed" is the client's to-do, so it reads "Waiting on client" there.
+    if (APP_ROLE === 'admin') {
+        const own = t(`stageAdminLabel.${key}`, { defaultValue: '' });
+        if (own) return own;
+    }
+    return t(`stage.${key}.label`, { defaultValue: fallback || key });
+};
 export const stageDesc = (key, fallback) => t(`stage.${key}.desc`, { defaultValue: fallback || '' });
 export const cbsaName = (code, fallback) => t(`cbsa.status.${Number(code)}`, { defaultValue: fallback || t('cbsa.code', { code }) });
 export const transportName = (key) => (key ? t(`transport.${key}`, { defaultValue: key }) : '');

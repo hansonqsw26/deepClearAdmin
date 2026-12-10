@@ -16,6 +16,8 @@ const FILTERS = [
     { key: '' },
     { key: 'open', stage: 'submitted,in_review,awaiting_client,release_requested,cbsa_exam,released,accounted' },
     { key: 'attention', attention: true },
+    // Staff: files where the next step is the client's (action needed, CAD to confirm).
+    ...(IS_ADMIN ? [{ key: 'waiting', waiting_client: true }] : []),
     { key: 'review', stage: 'submitted,in_review' },
     { key: 'cbsa', stage: 'release_requested,cbsa_exam' },
     { key: 'released', stage: 'released,accounted' },
@@ -91,7 +93,7 @@ export default function CustomsTicketsList() {
         setError('');
         customsApi
             .list({
-                page, limit, search: q || undefined, stage: f.stage, attention: f.attention,
+                page, limit, search: q || undefined, stage: f.stage, attention: f.attention, waiting_client: f.waiting_client,
                 sort, transport_mode: mode || undefined, assigned_to: assignee || undefined,
             })
             .then((r) => alive && setResult(r))
@@ -157,6 +159,7 @@ export default function CustomsTicketsList() {
                     {FILTERS.map((f) => (
                         <button key={f.key} type="button" className={`dc-chip ${filter === f.key ? 'active' : ''}`} onClick={() => { setFilter(f.key); setPage(1); }}>
                             {f.attention && <i className="fa-solid fa-triangle-exclamation" />}
+                            {f.waiting_client && <i className="fa-regular fa-hourglass-half" />}
                             {t(`list.filter.${f.key || 'all'}`)}
                         </button>
                     ))}
@@ -226,6 +229,13 @@ export default function CustomsTicketsList() {
                                             <td data-label={t('list.col.stage')}>
                                                 <StageBadge stage={row.stage} label={row.stage_label} />
                                                 {row.client_replied && <div style={{ marginTop: 4 }}><Badge tone="violet" plain><i className="fa-regular fa-comment-dots" /> {t('details.clientReplied')}</Badge></div>}
+                                                {row.cad_to_confirm && (
+                                                    <div style={{ marginTop: 4 }}>
+                                                        {IS_ADMIN
+                                                            ? <Badge tone="gray" plain><i className="fa-regular fa-hourglass-half" /> {t('list.cadSent')}</Badge>
+                                                            : <Badge tone="amber"><i className="fa-solid fa-file-signature" /> {t('list.cadToConfirm')}</Badge>}
+                                                    </div>
+                                                )}
                                             </td>
                                             <td data-label={t('list.col.cbsa')}><CbsaBadge code={row.cb_status} label={row.cb_status_label} /></td>
                                             {IS_ADMIN && (

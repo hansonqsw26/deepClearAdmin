@@ -306,3 +306,10 @@
 .dc-crow-x:hover { color: var(--dc-red); border-color: #f5c7b8; background: var(--dc-red-soft); }
 .dc-crow-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-left: 30px; }
 @media (max-width: 600px) { .dc-crow-n { display: none; } .dc-crow-foot { padding-left: 0; } .dc-crow-box .dc-input { font-size: 16px; } }
+
+/* A customs entry (CAD) waiting for the client's confirmation: hard to miss on the dashboard and the shipment. */
+.dc-cad-banner { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 16px 18px; border-left: 4px solid var(--dc-amber); }
+.dc-cad-banner .dc-cad-banner-icon { font-size: 22px; }
+.dc-cad-banner .dc-strong { font-size: 15px; color: var(--dc-ink); margin-bottom: 2px; }
+.dc-cad-banner .dc-small { color: var(--dc-ink-2); }
+.dc-cad-banner .dc-actions { margin: 0; }

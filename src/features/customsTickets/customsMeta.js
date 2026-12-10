@@ -4,13 +4,14 @@
  * a client-side container-number check that mirrors the API.
  */
 import { useEffect, useState } from 'react';
-import { customsApi } from './customs.api';
+import { customsApi, IS_ADMIN } from './customs.api';
 import { stageName, t } from '../../i18n';
 
 export const STAGE_TONE = {
     submitted: 'blue',
     in_review: 'violet',
-    awaiting_client: 'amber',
+    // Staff: the file waits on the client, so it is not shown as a warning for them.
+    awaiting_client: IS_ADMIN ? 'gray' : 'amber',
     release_requested: 'teal',
     cbsa_exam: 'red',
     released: 'green',
@@ -23,7 +24,7 @@ export const STAGE_TONE = {
 export const STAGE_ICON = {
     submitted: 'fa-solid fa-inbox',
     in_review: 'fa-solid fa-magnifying-glass',
-    awaiting_client: 'fa-solid fa-triangle-exclamation',
+    awaiting_client: IS_ADMIN ? 'fa-regular fa-hourglass-half' : 'fa-solid fa-triangle-exclamation',
     release_requested: 'fa-solid fa-paper-plane',
     cbsa_exam: 'fa-solid fa-shield',
     released: 'fa-solid fa-circle-check',

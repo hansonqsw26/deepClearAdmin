@@ -18,16 +18,39 @@ export function CbsaBadge({ code, label }) {
     return <Badge tone={cbsaTone(code)} title={t('cbsa.codeTitle', { code })}>{cbsaName(code, label)}</Badge>;
 }
 
+/** The last stage on the main path the file was moved to (from the timeline), or null. */
+export function lastMainStage(mainPath, timeline) {
+    const reached = (timeline || [])
+        .filter((e) => e.event_type === 'stage' && mainPath.includes(e.stage))
+        .sort((a, b) => b.event_id - a.event_id)[0];
+    return reached ? reached.stage : null;
+}
+
+const SIDE_ANCHOR = { awaiting_client: 'in_review', cbsa_exam: 'release_requested' };
+
+/**
+ * Where a side stage (action needed, CBSA exam) sits on the main path: the step it
+ * usually detours from, or, when the file had already gone further (e.g. "Action
+ * needed" to confirm the CAD after release), the step after the last one reached.
+ * Uses the stage changes in the timeline; returns -1 for a stage off the path.
+ */
+export function stepIndex(stage, mainPath, timeline) {
+    const usual = SIDE_ANCHOR[stage];
+    if (!usual) return mainPath.indexOf(stage);
+    const usualIdx = mainPath.indexOf(usual);
+    const lastIdx = mainPath.indexOf(lastMainStage(mainPath, timeline));
+    return lastIdx > usualIdx ? Math.min(lastIdx + 1, mainPath.length - 1) : usualIdx;
+}
+
 /**
  * Progress along the normal path. Side stages (action needed, CBSA exam) show
- * as a warning on the step they detour from; cancelled shows on its own.
+ * as a warning on the step they hold up; cancelled shows on its own.
  */
-export function StageStepper({ stage, stages, mainPath, children }) {
+export function StageStepper({ stage, stages, mainPath, timeline, children }) {
     const { t } = useTranslation();
     if (!stages) return null;
     const byKey = Object.fromEntries(stages.map((s) => [s.key, s]));
-    const anchor = { awaiting_client: 'in_review', cbsa_exam: 'release_requested' }[stage] || stage;
-    const currentIndex = mainPath.indexOf(anchor);
+    const currentIndex = stepIndex(stage, mainPath, timeline);
     const side = stage === 'awaiting_client' || stage === 'cbsa_exam';
     const current = byKey[stage] || {};
     const label = (key) => stageName(key, (byKey[key] || {}).label);

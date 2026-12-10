@@ -709,7 +709,10 @@ function ContainersCard({ containers, ticket, mode, canEdit, options, onSaved, t
 /** The three tracked ETAs of one container, each with where it came from. */
 const ETA_FIELDS = ['vessel_eta', 'port_eta', 'rail_eta'];
 
-/** Was this ETA found by tracking (carrier, Terminal49, railway) rather than typed? */
+/** Timeline names of the tracking sources; shown as "Auto-tracking", never by vendor. */
+const TRACKING_ACTORS = ['Auto-tracking', 'Terminal49', 'Maersk', 'Hapag-Lloyd', 'CMA CGM', 'CN', 'CPKC'];
+
+/** Was this ETA found by tracking (shipping line, railway) rather than typed? */
 const isTracked = (c, kind) => Boolean(c[`${kind}_eta`] && c[`${kind}_eta_source`] && c[`${kind}_eta_source`] !== 'manual');
 
 /** What goes in the edit box: only a date someone typed. Tracked dates are shown under the box. */
@@ -732,11 +735,10 @@ function relDay(value, t) {
 function TrackedHint({ c, kind, typed }) {
     const { t } = useTranslation();
     if (isTracked(c, kind)) {
-        const source = t(`details.source.${c[`${kind}_eta_source`]}`, { defaultValue: c[`${kind}_eta_source`] });
         return (
             <span>
                 <i className="fa-solid fa-satellite-dish" style={{ marginRight: 4 }} />
-                {t('details.etaTrackedHint', { source, when: formatDate(c[`${kind}_eta`], true), ago: timeAgo(c[`${kind}_eta_updated_at`]) })}
+                {t('details.etaTrackedHint', { when: formatDate(c[`${kind}_eta`], true), ago: timeAgo(c[`${kind}_eta_updated_at`]) })}
             </span>
         );
     }
@@ -768,21 +770,17 @@ function useEtaRefresh(ticket, onSaved) {
 }
 
 /** One ETA on the tracking card: date, how far off, and where it came from. */
-function TrackTile({ icon, label, when, source, updated, place }) {
+function TrackTile({ icon, label, pastLabel, when, source, place }) {
     const { t } = useTranslation();
+    const past = when && new Date(String(when).replace(' ', 'T')).getTime() < Date.now();
     return (
         <div style={{ border: '1px solid var(--dc-line)', borderRadius: 10, padding: '10px 12px', minWidth: 0 }}>
-            <div className="dc-small dc-muted"><i className={icon} style={{ marginRight: 6 }} />{label}</div>
+            <div className="dc-small dc-muted"><i className={icon} style={{ marginRight: 6 }} />{past ? pastLabel : label}</div>
             {when ? (
                 <>
                     <div className="dc-strong" style={{ fontSize: 16, marginTop: 2 }}>{formatDate(when, true)}</div>
                     <div className="dc-small dc-muted">{relDay(when, t)}{place ? ` · ${t('details.etaTo', { place })}` : ''}</div>
-                    {source && (
-                        <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 4 }}>
-                            <EtaSource source={source} updatedAt={updated} />
-                            {updated && <span className="dc-small dc-muted">{t('details.trackUpdated', { ago: timeAgo(updated) })}</span>}
-                        </div>
-                    )}
+                    {IS_ADMIN && source === 'manual' && <div style={{ marginTop: 4 }}><EtaSource source={source} /></div>}
                 </>
             ) : (
                 <div className="dc-muted" style={{ marginTop: 2 }}>{t('details.trackNotYet')}{place ? ` · ${t('details.etaTo', { place })}` : ''}</div>
@@ -800,6 +798,8 @@ function TrackingCard({ shipment, containers, ticket, onSaved }) {
     const anyEta = containers.some((c) => c.vessel_eta || c.port_eta || c.rail_eta);
     const notes = IS_ADMIN ? [...new Set(containers.map((c) => c.eta_check_note).filter(Boolean))] : [];
     const lastCheck = containers.map((c) => c.eta_checked_at).filter(Boolean).sort().pop();
+    const lastUpdate = containers.flatMap((c) => ETA_FIELDS.filter((f) => isTracked(c, f.replace('_eta', ''))).map((f) => c[`${f}_updated_at`]))
+        .filter(Boolean).sort((a, b) => new Date(a) - new Date(b)).pop();
     return (
         <Card
             id="dc-tracking"
@@ -826,17 +826,20 @@ function TrackingCard({ shipment, containers, ticket, onSaved }) {
                 <div key={c.container_id} style={{ marginTop: 14 }}>
                     {containers.length > 1 && <div className="dc-small dc-strong dc-mono" style={{ marginBottom: 6 }}>{c.container_number || '—'}</div>}
                     <div className="dc-grid dc-grid-3" style={{ gap: 10 }}>
-                        <TrackTile icon="fa-solid fa-ship" label={t('details.trackVesselEta')} when={c.vessel_eta} source={c.vessel_eta_source} updated={c.vessel_eta_updated_at} />
-                        <TrackTile icon="fa-solid fa-anchor" label={t('details.trackPortEta')} when={c.port_eta} source={c.port_eta_source} updated={c.port_eta_updated_at} />
-                        <TrackTile icon="fa-solid fa-train" label={c.rail_carrier ? t('details.etaRailBy', { carrier: c.rail_carrier }) : t('details.etaRail')}
-                            when={c.rail_eta} source={c.rail_eta_source} updated={c.rail_eta_updated_at} place={c.rail_destination} />
+                        <TrackTile icon="fa-solid fa-ship" label={t('details.trackVesselEta')} pastLabel={t('details.trackVesselDone')} when={c.vessel_eta} source={c.vessel_eta_source} />
+                        <TrackTile icon="fa-solid fa-anchor" label={t('details.trackPortEta')} pastLabel={t('details.trackPortDone')} when={c.port_eta} source={c.port_eta_source} />
+                        <TrackTile icon="fa-solid fa-train"
+                            label={c.rail_carrier ? t('details.trackRailBy', { carrier: c.rail_carrier }) : t('details.trackRail')}
+                            pastLabel={c.rail_carrier ? t('details.trackRailDoneBy', { carrier: c.rail_carrier }) : t('details.trackRailDone')}
+                            when={c.rail_eta} source={c.rail_eta_source} place={c.rail_destination} />
                     </div>
                 </div>
             ))}
-            {IS_ADMIN && (lastCheck || notes.length > 0) && (
+            {(lastUpdate || (IS_ADMIN && (lastCheck || notes.length > 0))) && (
                 <div className="dc-small dc-muted" style={{ marginTop: 12 }}>
-                    {lastCheck && t('details.etaChecked', { when: formatDate(lastCheck, true) })}
-                    {notes.length > 0 && <span>{lastCheck ? ' · ' : ''}{notes.join(' ')}</span>}
+                    {lastUpdate && <span>{t('details.trackUpdatedLine', { ago: timeAgo(lastUpdate) })}</span>}
+                    {IS_ADMIN && lastCheck && <span>{lastUpdate ? ' · ' : ''}{t('details.etaChecked', { when: formatDate(lastCheck, true) })}</span>}
+                    {notes.length > 0 && <div style={{ marginTop: 4 }}>{notes.join(' ')}</div>}
                 </div>
             )}
         </Card>
@@ -845,9 +848,8 @@ function TrackingCard({ shipment, containers, ticket, onSaved }) {
 
 function EtaSource({ source, updatedAt }) {
     const { t } = useTranslation();
-    if (!source) return null;
-    // "Manual" only means something to staff; clients just see the date.
-    if (!IS_ADMIN && source === 'manual') return null;
+    // Only staff see a badge, and only on dates typed by hand; tracked dates need no label.
+    if (!IS_ADMIN || source !== 'manual') return null;
     const name = t(`details.source.${source}`, { defaultValue: source });
     return (
         <Badge tone={source === 'manual' ? 'gray' : 'blue'} plain title={updatedAt ? t('details.etaSourceTitle', { source: name, when: formatDate(updatedAt, true) }) : name}>
@@ -1214,7 +1216,7 @@ function TimelineCard({ timeline, ticket, onSaved }) {
                 <ul className="dc-timeline">
                     {shown.map((e) => {
                         const style = e.event_type === 'stage' ? { icon: '', tone: STAGE_TONE[e.stage] || 'teal' } : EVENT_STYLE[e.event_type] || EVENT_STYLE.update;
-                        const who = e.actor_role === 'system' ? (e.actor_name && e.actor_name !== 'CBSA via Candata' ? e.actor_name : t('details.whoSystem')) : e.actor_role === 'admin' ? (IS_ADMIN ? e.actor_name || 'DeepClear' : 'DeepClear') : e.actor_name || t('details.whoClient');
+                        const who = e.actor_role === 'system' ? (TRACKING_ACTORS.includes(e.actor_name) ? t('details.whoTracking') : e.actor_name && e.actor_name !== 'CBSA via Candata' ? e.actor_name : t('details.whoSystem')) : e.actor_role === 'admin' ? (IS_ADMIN ? e.actor_name || 'DeepClear' : 'DeepClear') : e.actor_name || t('details.whoClient');
                         return (
                             <li key={e.event_id} className={`dc-tl-item ${e.event_type === 'comment' ? 'comment' : ''} ${!e.visible_to_client ? 'internal' : ''}`}>
                                 <span className={`dc-tl-dot dc-tone-${style.tone}`} style={{ background: 'currentColor' }} />

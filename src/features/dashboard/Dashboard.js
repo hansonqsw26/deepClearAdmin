@@ -16,9 +16,50 @@ import { getSession } from '../../api/session';
 const PIPELINE = ['submitted', 'in_review', 'awaiting_client', 'release_requested', 'cbsa_exam', 'released', 'accounted'];
 
 const PIPELINE_FILTER = {
-    submitted: 'review', in_review: 'review', awaiting_client: 'attention', release_requested: 'cbsa',
+    submitted: 'review', in_review: 'review', awaiting_client: IS_ADMIN ? 'waiting' : 'attention', release_requested: 'cbsa',
     cbsa_exam: 'attention', released: 'released', accounted: 'released',
 };
+
+/**
+ * Staff: what DeepClear has to act on, and what waits on the client (action needed, CAD to confirm).
+ * Older APIs sent both in one list; then the waiting ones are picked out here.
+ */
+function splitForStaff(data) {
+    if (Array.isArray(data.waiting_on_client)) {
+        return { attention: data.attention, waiting: data.waiting_on_client, attentionCount: data.customs.needs_attention };
+    }
+    const waits = (r) => r.stage === 'awaiting_client' && !r.client_replied && r.attention_status == null;
+    const attention = data.attention.filter((r) => !waits(r));
+    return { attention, waiting: data.attention.filter(waits), attentionCount: Math.max(0, data.customs.needs_attention - (data.attention.length - attention.length)) };
+}
+
+/** The badge on a row of the dashboard lists. */
+function RowBadge({ row, t }) {
+    if (row.client_replied) return <Badge tone="violet"><i className="fa-regular fa-comment-dots" /> {t('details.clientReplied')}</Badge>;
+    if (row.cad_to_confirm && !IS_ADMIN) return <Badge tone="amber"><i className="fa-solid fa-file-signature" /> {t('dash.confirmCadBadge')}</Badge>;
+    if (row.cad_to_confirm && IS_ADMIN && row.stage !== 'cbsa_exam' && row.attention_status == null) {
+        return <Badge tone="gray"><i className="fa-regular fa-hourglass-half" /> {t('dash.cadSentBadge')}</Badge>;
+    }
+    if (row.attention_status != null) return <Badge tone={STAGE_TONE.cbsa_exam}>{cbsaName(row.attention_status, row.attention_label)}</Badge>;
+    if (row.stage === 'awaiting_client' && IS_ADMIN) return <Badge tone="gray"><i className="fa-regular fa-hourglass-half" /> {t('dash.waitingBadge')}</Badge>;
+    return <Badge tone={STAGE_TONE[row.stage === 'awaiting_client' ? 'awaiting_client' : 'cbsa_exam']}>{stageName(row.stage, row.attention_label)}</Badge>;
+}
+
+function FileRows({ rows, go, t }) {
+    return (
+        <ul className="dc-list-plain">
+            {rows.map((row) => (
+                <li key={row.main_id} className="clickable" onClick={go(`/customs-ticket-details?main_id=${row.main_id}`)}>
+                    <div style={{ minWidth: 0 }}>
+                        <div className="dc-strong">{row.reference_number}</div>
+                        {IS_ADMIN && <div className="dc-small dc-muted">{row.company_name || row.client_name}</div>}
+                    </div>
+                    <RowBadge row={row} t={t} />
+                </li>
+            ))}
+        </ul>
+    );
+}
 
 export default function Dashboard() {
     const { t } = useTranslation();
@@ -34,6 +75,12 @@ export default function Dashboard() {
     const go = (path) => () => navigate(path);
     const hello = (session.name || session.email) ? t('dash.hello', { email: session.name || session.email }) : t('dash.helloPlain');
     const newLabel = IS_ADMIN ? t('common.newFile') : t('common.newShipment');
+    const staff = data && IS_ADMIN ? splitForStaff(data) : null;
+    const attentionRows = data ? (staff ? staff.attention : data.attention) : [];
+    const attentionCount = data ? (staff ? staff.attentionCount : data.customs.needs_attention) : 0;
+    // Client: CADs to confirm get their own banner at the top.
+    const cadRows = data && !IS_ADMIN ? data.attention.filter((r) => r.cad_to_confirm) : [];
+    const cadCount = data && !IS_ADMIN ? Math.max(cadRows.length, Number(data.customs.cad_to_confirm) || 0) : 0;
 
     return (
         <Page
@@ -50,9 +97,24 @@ export default function Dashboard() {
             {!data && !error && <Spinner />}
             {data && (
                 <>
+                    {cadCount > 0 && (
+                        <div className="dc-alert dc-tone-amber dc-cad-banner" data-testid="cad-banner">
+                            <i className="fa-solid fa-file-signature dc-cad-banner-icon" />
+                            <div style={{ flex: '1 1 240px' }}>
+                                <div className="dc-strong">{t('dash.cadBanner', { count: cadCount })}</div>
+                                <div className="dc-small">
+                                    {cadRows.map((r) => r.reference_number).join(', ')}{cadRows.length ? ' · ' : ''}{t('dash.cadBannerText')}
+                                </div>
+                            </div>
+                            <Button icon="fa-solid fa-file-signature"
+                                onClick={go(cadRows.length === 1 ? `/customs-ticket-details?main_id=${cadRows[0].main_id}` : '/customs-tickets-list?f=attention')}>
+                                {t('dash.cadBannerButton')}
+                            </Button>
+                        </div>
+                    )}
                     <div className="dc-grid dc-grid-4" style={{ marginBottom: 20 }}>
                         <StatTile icon="fa-solid fa-ship" tone="teal" value={data.customs.open} label={t('dash.statOpen')} onClick={go('/customs-tickets-list?f=open')} />
-                        <StatTile icon="fa-solid fa-triangle-exclamation" tone={data.customs.needs_attention ? 'amber' : 'gray'} value={data.customs.needs_attention}
+                        <StatTile icon="fa-solid fa-triangle-exclamation" tone={attentionCount ? 'amber' : 'gray'} value={attentionCount}
                             label={IS_ADMIN ? t('dash.statAttentionAdmin') : t('dash.statAttentionClient')} onClick={go('/customs-tickets-list?f=attention')} />
                         <StatTile icon="fa-solid fa-shield" tone="blue" value={data.customs.with_cbsa} label={t('dash.statCbsa')} onClick={go('/customs-tickets-list?f=cbsa')} />
                         <StatTile icon="fa-solid fa-calendar-day" tone="violet" value={data.customs.containers_arriving_7d} label={t('dash.statArriving')} />
@@ -60,29 +122,18 @@ export default function Dashboard() {
 
                     <div className="dc-layout-main">
                         <div>
-                            <Card title={IS_ADMIN ? t('dash.attentionAdmin') : t('dash.attentionClient')} sub={t('dash.attentionSub')} tight>
-                                {data.attention.length === 0 ? (
+                            <Card title={IS_ADMIN ? t('dash.attentionAdmin') : t('dash.attentionClient')} sub={IS_ADMIN ? t('dash.attentionSubAdmin') : t('dash.attentionSub')} tight>
+                                {attentionRows.length === 0 ? (
                                     <EmptyState icon="fa-regular fa-circle-check" title={t('dash.allClear')}>{t('dash.allClearText')}</EmptyState>
-                                ) : (
-                                    <ul className="dc-list-plain">
-                                        {data.attention.map((row) => (
-                                            <li key={row.main_id} className="clickable" onClick={go(`/customs-ticket-details?main_id=${row.main_id}`)}>
-                                                <div style={{ minWidth: 0 }}>
-                                                    <div className="dc-strong">{row.reference_number}</div>
-                                                    {IS_ADMIN && <div className="dc-small dc-muted">{row.company_name || row.client_name}</div>}
-                                                </div>
-                                                {row.client_replied ? (
-                                                    <Badge tone="violet"><i className="fa-regular fa-comment-dots" /> {t('details.clientReplied')}</Badge>
-                                                ) : (
-                                                    <Badge tone={STAGE_TONE[row.stage === 'awaiting_client' ? 'awaiting_client' : 'cbsa_exam']}>
-                                                        {row.attention_status != null ? cbsaName(row.attention_status, row.attention_label) : stageName(row.stage, row.attention_label)}
-                                                    </Badge>
-                                                )}
-                                            </li>
-                                        ))}
-                                    </ul>
-                                )}
+                                ) : <FileRows rows={attentionRows} go={go} t={t} />}
                             </Card>
+
+                            {staff && staff.waiting.length > 0 && (
+                                <Card title={t('dash.waitingTitle')} sub={t('dash.waitingSub')} tight
+                                    actions={<Button variant="ghost" size="sm" onClick={go('/customs-tickets-list?f=waiting')}>{t('common.viewAll')}</Button>}>
+                                    <FileRows rows={staff.waiting} go={go} t={t} />
+                                </Card>
+                            )}
 
                             <Card title={t('dash.pipeline')} sub={t('dash.pipelineSub')} tight>
                                 <ul className="dc-list-plain">
@@ -91,7 +142,7 @@ export default function Dashboard() {
                                         const max = Math.max(1, ...PIPELINE.map((k) => data.customs.stages[k] || 0));
                                         return (
                                             <li key={key} className="clickable" onClick={go(`/customs-tickets-list?f=${PIPELINE_FILTER[key]}`)}>
-                                                <span style={{ flex: '0 0 170px' }} className="dc-small">{t(`dash.short.${key}`)}</span>
+                                                <span style={{ flex: '0 0 170px' }} className="dc-small">{(IS_ADMIN && t(`dash.shortAdmin.${key}`, { defaultValue: '' })) || t(`dash.short.${key}`)}</span>
                                                 <div className="dc-progress" style={{ flex: 1 }}>
                                                     <div style={{ width: `${(n / max) * 100}%`, background: `var(--dc-${{ teal: 'primary', gray: 'muted' }[STAGE_TONE[key]] || STAGE_TONE[key]})` }} />
                                                 </div>

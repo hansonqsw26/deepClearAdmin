@@ -105,7 +105,7 @@ const EVENT_PATTERNS = [
     [/^Updated automatically from CBSA status "(.+)"\.$/, (m) => t('event.autoStage', { status: cbsaFromLabel(m[1]) })],
     [/^Customs entry (\d{14}) set(?: for (.+))?\.$/, (m) => t('event.entrySet', { txn: m[1], which: m[2] ? t('event.entryFor', { list: m[2] }) : '' })],
     [/^Customs entry removed(?: from (.+))?\.$/, (m) => t('event.entryRemoved', { which: m[1] ? t('event.entryFrom', { list: m[1] }) : '' })],
-    [/^(Vessel|Port|Rail) ETA for (\S+): (\S+ \S+) \((.+)\)\.$/, (m) => t('event.etaUpdate', { kind: t(`event.etaKind.${m[1]}`), n: m[2], when: m[3], source: m[4] })],
+    [/^(Vessel|Port|Rail) ETA for (\S+): (\S+ \S+) \((.+)\)\.$/, (m) => t('event.etaUpdate', { kind: t(`event.etaKind.${m[1]}`), n: m[2], when: m[3], source: m[4] === 'DeepClear' ? 'DeepClear' : t('event.srcAuto') })],
     [/^Tariff classification confirmed: (\d+) lines? \((.+?)\)(?:, (\d+) changed from the AI suggestion)?\.$/, (m) => t('event.tariffConfirmed', {
         count: m[1], codes: m[2], changed: m[3] ? t('event.tariffChanged', { count: m[3] }) : '',
     })],
@@ -122,7 +122,9 @@ const OWN_EVENTS = {
 
 export function eventText(message) {
     if (message && APP_ROLE === 'client' && OWN_EVENTS[message]) return t(OWN_EVENTS[message]);
-    if (!message || !isZh()) return message;
+    if (!message) return message;
+    // Old timeline lines named the tracking vendor: show them as auto-tracked in every language.
+    if (!isZh()) return message.replace(/^((?:Vessel|Port|Rail) ETA for \S+: \S+ \S+) \((?!DeepClear\))[^)]+\)\.$/, '$1 (auto-tracked).');
     for (const [re, fn] of EVENT_PATTERNS) {
         const m = re.exec(message);
         if (m) return fn(m) || message;

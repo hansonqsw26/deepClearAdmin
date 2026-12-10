@@ -688,6 +688,15 @@ function ContainersCard({ containers, ticket, mode, canEdit, options, onSaved, t
                                     onChange={(e) => setForm((f) => ({ ...f, port_eta: e.target.value }))} />
                                 <Field label={t('details.railCarrier')} name="rail_carrier" as="select" value={form.rail_carrier} error={errors.rail_carrier}
                                     onChange={(e) => setForm((f) => ({ ...f, rail_carrier: e.target.value }))}
+                                    warning={railMismatch(editingRow, form.rail_carrier) && (
+                                        <span>
+                                            {t('details.railMismatch', { railway: editingRow.rail_carrier_tracked })}{' '}
+                                            <button type="button" className="dc-link" onClick={() => setForm((f) => ({ ...f, rail_carrier: editingRow.rail_carrier_tracked }))}>
+                                                {t('details.railUse', { railway: editingRow.rail_carrier_tracked })}
+                                            </button>
+                                        </span>
+                                    )}
+                                    hint={<RailHint c={editingRow} value={form.rail_carrier} onReset={(v) => setForm((f) => ({ ...f, rail_carrier: v }))} />}
                                     options={[{ value: '', label: t('details.railCarrierNone') }, { value: 'CN', label: 'CN (Canadian National)' }, { value: 'CPKC', label: 'CPKC (Canadian Pacific Kansas City)' }]} />
                                 <Field label={t('details.etaRail')} name="rail_eta" type="datetime-local" value={form.rail_eta} error={errors.rail_eta} hint={<EtaBoxHint c={editingRow} kind="rail" value={form.rail_eta} onReset={(v) => setForm((f) => ({ ...f, rail_eta: v }))} />}
                                     onChange={(e) => setForm((f) => ({ ...f, rail_eta: e.target.value }))} />
@@ -714,6 +723,36 @@ const TRACKING_ACTORS = ['Auto-tracking', 'Terminal49', 'Maersk', 'Hapag-Lloyd',
 
 /** Was this ETA found by tracking (shipping line, railway) rather than typed? */
 const isTracked = (c, kind) => Boolean(c[`${kind}_eta`] && c[`${kind}_eta_source`] && c[`${kind}_eta_source`] !== 'manual');
+
+/** Staff picked a railway other than the one tracking reports. */
+const railMismatch = (c, picked) => Boolean(picked && c.rail_carrier_tracked && picked !== c.rail_carrier_tracked);
+
+/** Under the Railway select: auto-tracked, or picked by staff with a way back to tracking. */
+function RailHint({ c, value, onReset }) {
+    const { t } = useTranslation();
+    const stored = c.rail_carrier || '';
+    const tracked = c.rail_carrier_tracked || '';
+    if (value && value === tracked) {
+        return <Badge tone="blue" plain>{t('details.badgeAuto')}</Badge>;
+    }
+    if (value && (value !== stored || c.rail_carrier_source === 'manual')) {
+        return (
+            <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <Badge plain>{t('details.badgeStaff')}</Badge>
+                {tracked && <button type="button" className="dc-link" onClick={() => onReset(tracked)}>{t('details.resetTracking')}</button>}
+            </span>
+        );
+    }
+    if (!value && tracked) {
+        return (
+            <span>
+                {t('details.railKept', { railway: tracked })}{' '}
+                <button type="button" className="dc-link" onClick={() => onReset(tracked)}>{t('details.undo')}</button>
+            </span>
+        );
+    }
+    return null;
+}
 
 /** "today", "in 3 days", "2 days ago" for an ETA. */
 function relDay(value, t) {
@@ -813,7 +852,9 @@ function TrackingCard({ shipment, containers, ticket, onSaved }) {
     const closed = ['invoiced', 'completed', 'cancelled'].includes(ticket.stage);
     const vessel = [shipment.vessel_name, shipment.voyage_number && t('details.trackVoyage', { voyage: shipment.voyage_number })].filter(Boolean).join(' · ');
     const anyEta = containers.some((c) => c.vessel_eta || c.port_eta || c.rail_eta);
-    const notes = IS_ADMIN ? [...new Set(containers.map((c) => c.eta_check_note).filter(Boolean))] : [];
+    // The railway mismatch has its own alert on the card.
+    const notes = IS_ADMIN ? [...new Set(containers.map((c) => c.eta_check_note).filter(Boolean)
+        .map((n) => n.replace(/ ?Tracking reports the rail leg of \S+ on \S+, but \S+ is picked on the file\./, '').trim()).filter(Boolean))] : [];
     const lastCheck = containers.map((c) => c.eta_checked_at).filter(Boolean).sort().pop();
     const lastUpdate = containers.flatMap((c) => ETA_FIELDS.filter((f) => isTracked(c, f.replace('_eta', ''))).map((f) => c[`${f}_updated_at`]))
         .filter(Boolean).sort((a, b) => new Date(a) - new Date(b)).pop();
@@ -842,6 +883,12 @@ function TrackingCard({ shipment, containers, ticket, onSaved }) {
             {anyEta && containers.map((c) => (
                 <div key={c.container_id} style={{ marginTop: 14 }}>
                     {containers.length > 1 && <div className="dc-small dc-strong dc-mono" style={{ marginBottom: 6 }}>{c.container_number || '—'}</div>}
+                    {IS_ADMIN && railMismatch(c, c.rail_carrier) && (
+                        <div className="dc-alert dc-tone-amber dc-small" style={{ marginBottom: 8 }}>
+                            <i className="fa-solid fa-triangle-exclamation" style={{ marginRight: 6 }} />
+                            {t('details.railMismatchCard', { picked: c.rail_carrier, railway: c.rail_carrier_tracked })}
+                        </div>
+                    )}
                     <div className="dc-grid dc-grid-3" style={{ gap: 10 }}>
                         <TrackTile icon="fa-solid fa-ship" label={t('details.trackVesselEta')} pastLabel={t('details.trackVesselDone')} when={c.vessel_eta} source={c.vessel_eta_source} />
                         <TrackTile icon="fa-solid fa-anchor" label={t('details.trackPortEta')} pastLabel={t('details.trackPortDone')} when={c.port_eta} source={c.port_eta_source} />

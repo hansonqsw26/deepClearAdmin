@@ -45,9 +45,10 @@ export function Card({ title, sub, actions, children, tight, className = '', id 
     );
 }
 
-export function Button({ variant = 'primary', size, block, icon, busy, children, className = '', ...rest }) {
+export const Button = React.forwardRef(function Button({ variant = 'primary', size, block, icon, busy, children, className = '', ...rest }, ref) {
     return (
         <button
+            ref={ref}
             type="button"
             className={`dc-btn dc-btn-${variant} ${size === 'sm' ? 'dc-btn-sm' : ''} ${block ? 'dc-btn-block' : ''} ${className}`}
             disabled={busy || rest.disabled}
@@ -57,7 +58,7 @@ export function Button({ variant = 'primary', size, block, icon, busy, children,
             {children}
         </button>
     );
-}
+});
 
 /** Label + control + hint/error. Pass the control as children, or use the `input` shortcut props. */
 export function Field({ label, required, hint, error, warning, className = '', children, ...input }) {
@@ -206,6 +207,72 @@ export function Tabs({ tabs, active, onChange }) {
             ))}
         </div>
     );
+}
+
+/** Password box with a show / hide eye. Takes the same props as Field. */
+export function PasswordField({ label, hint, error, className, ...input }) {
+    const { t } = useTranslation();
+    const [shown, setShown] = useState(false);
+    const id = input.id || input.name;
+    return (
+        <Field label={label} hint={hint} error={error} className={className} id={id}>
+            <div className="dc-pw">
+                <input id={id} className="dc-input" {...input} type={shown ? 'text' : 'password'} />
+                <button type="button" className="dc-pw-eye" onClick={() => setShown((v) => !v)} aria-pressed={shown}
+                    aria-label={shown ? t('ui.hidePassword') : t('ui.showPassword')} title={shown ? t('ui.hidePassword') : t('ui.showPassword')}>
+                    <i className={shown ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye'} />
+                </button>
+            </div>
+        </Field>
+    );
+}
+
+/** A row of buttons where one is picked (language, light / dark). */
+export function Segmented({ options, value, onChange, label }) {
+    return (
+        <div className="dc-seg" role="radiogroup" aria-label={label}>
+            {options.map((o) => (
+                <button key={o.value} type="button" role="radio" aria-checked={value === o.value} lang={o.lang}
+                    className={value === o.value ? 'active' : ''} onClick={() => onChange(o.value)}>
+                    {o.icon && <i className={o.icon} aria-hidden="true" />}{o.label}
+                </button>
+            ))}
+        </div>
+    );
+}
+
+/**
+ * An in-page "Are you sure?" box instead of the browser's confirm().
+ *   const [confirm, confirmBox] = useConfirm();
+ *   if (!(await confirm({ title, body, ok, danger }))) return;
+ *   ...render {confirmBox}
+ */
+export function useConfirm() {
+    const { t } = useTranslation();
+    const [ask, setAsk] = useState(null);
+    const okRef = useRef(null);
+    const confirm = useCallback((opts) => new Promise((resolve) => setAsk({ ...opts, resolve })), []);
+    const close = (answer) => { if (ask) ask.resolve(answer); setAsk(null); };
+    useEffect(() => {
+        if (!ask) return undefined;
+        if (okRef.current) okRef.current.focus();
+        const onKey = (e) => { if (e.key === 'Escape') { ask.resolve(false); setAsk(null); } };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [ask]);
+    const box = ask && (
+        <div className="dc-modal-back" role="presentation" onClick={() => close(false)}>
+            <div className="dc-modal" role="alertdialog" aria-modal="true" aria-labelledby="dc-confirm-title" onClick={(e) => e.stopPropagation()}>
+                <h3 id="dc-confirm-title">{ask.title}</h3>
+                {ask.body && <p>{ask.body}</p>}
+                <div className="dc-actions end">
+                    <Button variant="ghost" onClick={() => close(false)}>{ask.cancel || t('common.cancel')}</Button>
+                    <Button ref={okRef} variant={ask.danger ? 'danger-solid' : 'primary'} icon={ask.icon} onClick={() => close(true)}>{ask.ok}</Button>
+                </div>
+            </div>
+        </div>
+    );
+    return [confirm, box];
 }
 
 /* ------------------------------------------------------------------ toasts */

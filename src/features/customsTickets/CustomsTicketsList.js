@@ -1,7 +1,8 @@
 /**
- * Customs shipments list: search, sort (newest, oldest, port ETA, rail ETA), transport
- * filter, stage chips, paging. Staff also see and filter by who the file is assigned to.
- * Rows open the shipment page.
+ * Customs shipments list: search, sort (date, port / rail ETA, ticket status, CBSA status,
+ * CAD status), filters (transport, CBSA status, CAD status, and for staff who the file is
+ * assigned to), stage chips, paging. Column headers sort too (desktop). On phones the
+ * filters fold behind a "Filters" button. Rows open the shipment page.
  */
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -23,8 +24,16 @@ const FILTERS = [
     { key: 'released', stage: 'released,accounted' },
     { key: 'closed', stage: 'invoiced,completed,cancelled' },
 ];
-const SORTS = ['newest', 'oldest', 'port_eta', 'rail_eta'];
+/** Sort choices, grouped as in the dropdown. "_desc" reverses a status sort. */
+const SORT_GROUPS = [
+    { key: 'date', sorts: ['newest', 'oldest'] },
+    { key: 'arrival', sorts: ['port_eta', 'rail_eta'] },
+    { key: 'status', sorts: ['stage', 'stage_desc', 'cbsa', 'cbsa_desc', 'cad', 'cad_desc'] },
+];
+const SORTS = SORT_GROUPS.flatMap((g) => g.sorts);
 const MODES = ['marine', 'air', 'highway', 'rail'];
+const CBSA_GROUPS = ['hold', 'waiting', 'released', 'none'];
+const CAD_STATES = ['pending', 'none', 'confirmed'];
 const SORT_KEY = 'dc.customsList.sort';
 
 function savedSort() {
@@ -42,6 +51,11 @@ function rememberSort(v) {
         /* private window: not remembered */
     }
 }
+/** "cbsa_desc" -> { sort: 'cbsa', dir: 'desc' } as the API takes it. */
+function apiSort(value) {
+    return value.endsWith('_desc') ? { sort: value.slice(0, -5), dir: 'desc' } : { sort: value, dir: undefined };
+}
+const pick = (value, allowed) => (allowed.includes(value) ? value : '');
 
 /** Port and rail ETA of a row; the one the list is sorted by is in bold. */
 function EtaCell({ row, sort, t }) {
@@ -61,6 +75,56 @@ function EtaCell({ row, sort, t }) {
     );
 }
 
+/** CBSA status of the whole file; "1 of 3 released" when only some containers are. */
+function CbsaCell({ row, t }) {
+    const code = row.cbsa_code !== undefined ? row.cbsa_code : row.cb_status;
+    const label = row.cbsa_code !== undefined ? row.cbsa_code_label : row.cb_status_label;
+    const partly = row.container_count > 1 && row.cbsa_group !== 'released' && row.cbsa_released > 0;
+    return (
+        <div>
+            <CbsaBadge code={code} label={label} />
+            {partly && <div className="dc-small dc-muted" style={{ marginTop: 4 }}>{t('list.partReleased', { released: row.cbsa_released, total: row.container_count })}</div>}
+        </div>
+    );
+}
+
+/** Where the customs entry (CAD) stands: none yet, sent and waiting for the client, confirmed. */
+function CadCell({ row, t }) {
+    const state = row.cad_state || (row.cad_to_confirm ? 'pending' : null);
+    if (state === 'confirmed') return <Badge tone="green">{t('list.cad.confirmed')}</Badge>;
+    if (state === 'pending' && row.cad_to_confirm) {
+        return IS_ADMIN
+            ? <Badge tone="gray" plain><i className="fa-regular fa-hourglass-half" /> {t('list.cadSent')}</Badge>
+            : <Badge tone="amber"><i className="fa-solid fa-file-signature" /> {t('list.cadToConfirm')}</Badge>;
+    }
+    if (state === 'pending') return <Badge tone="gray" plain>{t('list.cad.sent')}</Badge>;
+    if (state === 'none') return <span className="dc-small dc-muted">{t('list.cad.none')}</span>;
+    return null;
+}
+
+/**
+ * Button in a column header that sorts the list. `first` / `second` are the sort values for
+ * each direction (second may be omitted for one-way sorts); clicking the active one flips it.
+ * `downFirst`: the first direction reads as "down" (newest first).
+ */
+function SortButton({ label, first, second, downFirst, sort, onSort, t }) {
+    const active = sort === first || sort === second;
+    const next = sort === first && second ? second : first;
+    let icon = 'fa-solid fa-sort';
+    if (active) icon = (sort === first) === Boolean(downFirst) ? 'fa-solid fa-sort-down' : 'fa-solid fa-sort-up';
+    return (
+        <button
+            type="button"
+            className={`dc-th-sort ${active ? 'active' : ''}`}
+            onClick={() => onSort(next)}
+            title={t(`list.sort.${next}`)}
+            aria-label={`${label}: ${t(`list.sort.${next}`)}`}
+        >
+            {label} <i className={icon} aria-hidden="true" />
+        </button>
+    );
+}
+
 export default function CustomsTicketsList() {
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -68,11 +132,14 @@ export default function CustomsTicketsList() {
     const [search, setSearch] = useState(params.get('q') || '');
     const [filter, setFilter] = useState(params.get('f') || '');
     const [sort, setSort] = useState(SORTS.includes(params.get('sort')) ? params.get('sort') : savedSort());
-    const [mode, setMode] = useState(MODES.includes(params.get('mode')) ? params.get('mode') : '');
+    const [mode, setMode] = useState(pick(params.get('mode'), MODES));
+    const [cbsa, setCbsa] = useState(pick(params.get('cbsa'), CBSA_GROUPS));
+    const [cad, setCad] = useState(pick(params.get('cad'), CAD_STATES));
     const [assignee, setAssignee] = useState(IS_ADMIN ? params.get('who') || '' : '');
     const [page, setPage] = useState(Number(params.get('page')) || 1);
     const [result, setResult] = useState(null);
     const [error, setError] = useState('');
+    const [filtersOpen, setFiltersOpen] = useState(false);
     const { data: staff } = useAssignees();
     const q = useDebounced(search, 300);
     const limit = 15;
@@ -84,6 +151,8 @@ export default function CustomsTicketsList() {
         if (filter) next.f = filter;
         if (sort !== 'newest') next.sort = sort;
         if (mode) next.mode = mode;
+        if (cbsa) next.cbsa = cbsa;
+        if (cad) next.cad = cad;
         if (assignee) next.who = assignee;
         if (page > 1) next.page = String(page);
         setParams(next, { replace: true });
@@ -94,21 +163,26 @@ export default function CustomsTicketsList() {
         customsApi
             .list({
                 page, limit, search: q || undefined, stage: f.stage, attention: f.attention, waiting_client: f.waiting_client,
-                sort, transport_mode: mode || undefined, assigned_to: assignee || undefined,
+                ...apiSort(sort), transport_mode: mode || undefined, assigned_to: assignee || undefined,
+                cbsa_status: cbsa || undefined, cad_state: cad || undefined,
             })
             .then((r) => alive && setResult(r))
             .catch((e) => alive && setError(e.message));
         return () => {
             alive = false;
         };
-    }, [q, filter, sort, mode, assignee, page]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [q, filter, sort, mode, cbsa, cad, assignee, page]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const open = (row) => navigate(`/customs-ticket-details?main_id=${row.main_id}`);
     const newLabel = IS_ADMIN ? t('common.newFile') : t('common.newShipment');
-    const narrowed = Boolean(q || filter || mode || assignee);
+    const narrowed = Boolean(q || filter || mode || cbsa || cad || assignee);
     const changeSort = (v) => { setSort(v); rememberSort(v); setPage(1); };
+    const setAnd1 = (setter) => (e) => { setter(e.target.value); setPage(1); };
     const updateRow = (mainId, patch) => setResult((r) => r && ({ ...r, data: r.data.map((x) => (x.main_id === mainId ? { ...x, ...patch } : x)) }));
-    const clearAll = () => { setSearch(''); setFilter(''); setMode(''); setAssignee(''); setPage(1); };
+    const clearAll = () => { setSearch(''); setFilter(''); setMode(''); setCbsa(''); setCad(''); setAssignee(''); setPage(1); };
+    const activeFilters = [mode, cbsa, cad, assignee].filter(Boolean).length;
+    const sortHint = t(`list.sortHint.${sort}`, { defaultValue: '' });
+    const sortBtn = (label, first, second, downFirst) => <SortButton label={label} first={first} second={second} downFirst={downFirst} sort={sort} onSort={changeSort} t={t} />;
 
     return (
         <Page
@@ -128,16 +202,47 @@ export default function CustomsTicketsList() {
                             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                         />
                     </div>
-                    <div className="dc-toolbar-selects">
+                    <div className="dc-list-sortrow">
                         <label className="dc-select-wrap">
                             <span className="dc-small dc-muted">{t('list.sortBy')}</span>
                             <select className="dc-input" value={sort} onChange={(e) => changeSort(e.target.value)}>
-                                {SORTS.map((s) => <option key={s} value={s}>{t(`list.sort.${s}`)}</option>)}
+                                {SORT_GROUPS.map((g) => (
+                                    <optgroup key={g.key} label={t(`list.sortGroup.${g.key}`)}>
+                                        {g.sorts.map((s) => <option key={s} value={s}>{t(`list.sort.${s}`)}</option>)}
+                                    </optgroup>
+                                ))}
+                            </select>
+                        </label>
+                        <button
+                            type="button"
+                            className={`dc-filter-toggle ${filtersOpen ? 'open' : ''}`}
+                            aria-expanded={filtersOpen}
+                            onClick={() => setFiltersOpen((v) => !v)}
+                        >
+                            <i className="fa-solid fa-sliders" /> {t('list.filters')}
+                            {activeFilters > 0 && <span className="n">{activeFilters}</span>}
+                        </button>
+                    </div>
+                    <div className={`dc-toolbar-selects dc-list-filters ${filtersOpen ? 'open' : ''}`}>
+                        <label className="dc-select-wrap">
+                            <span className="dc-small dc-muted">{t('list.cbsaLabel')}</span>
+                            <select className={`dc-input ${cbsa ? 'dc-input-set' : ''}`} value={cbsa} onChange={setAnd1(setCbsa)}>
+                                <option value="">{t('list.allCbsa')}</option>
+                                {CBSA_GROUPS.map((g) => <option key={g} value={g}>{t(`list.cbsaFilter.${g}`)}</option>)}
+                            </select>
+                        </label>
+                        <label className="dc-select-wrap">
+                            <span className="dc-small dc-muted">{t('list.cadLabel')}</span>
+                            <select className={`dc-input ${cad ? 'dc-input-set' : ''}`} value={cad} onChange={setAnd1(setCad)}>
+                                <option value="">{t('list.allCad')}</option>
+                                {CAD_STATES.map((s) => (
+                                    <option key={s} value={s}>{t(`list.cadFilter.${s === 'pending' && IS_ADMIN ? 'pendingAdmin' : s}`)}</option>
+                                ))}
                             </select>
                         </label>
                         <label className="dc-select-wrap">
                             <span className="dc-small dc-muted">{t('list.transportLabel')}</span>
-                            <select className="dc-input" value={mode} onChange={(e) => { setMode(e.target.value); setPage(1); }}>
+                            <select className={`dc-input ${mode ? 'dc-input-set' : ''}`} value={mode} onChange={setAnd1(setMode)}>
                                 <option value="">{t('list.allTransport')}</option>
                                 {MODES.map((m) => <option key={m} value={m}>{t(`transport.${m}`)}</option>)}
                             </select>
@@ -145,7 +250,7 @@ export default function CustomsTicketsList() {
                         {IS_ADMIN && (
                             <label className="dc-select-wrap">
                                 <span className="dc-small dc-muted">{t('assign.label')}</span>
-                                <select className="dc-input" value={assignee} onChange={(e) => { setAssignee(e.target.value); setPage(1); }}>
+                                <select className={`dc-input ${assignee ? 'dc-input-set' : ''}`} value={assignee} onChange={setAnd1(setAssignee)}>
                                     <option value="">{t('assign.anyone')}</option>
                                     <option value="me">{t('assign.mine')}</option>
                                     <option value="none">{t('assign.unassigned')}</option>
@@ -163,11 +268,16 @@ export default function CustomsTicketsList() {
                             {t(`list.filter.${f.key || 'all'}`)}
                         </button>
                     ))}
+                    {narrowed && (
+                        <button type="button" className="dc-link-btn" onClick={clearAll}>
+                            <i className="fa-solid fa-xmark" /> {t('list.clearFilters')}
+                        </button>
+                    )}
                 </div>
-                {(sort === 'port_eta' || sort === 'rail_eta') && (
-                    <div className="dc-small dc-muted" style={{ padding: '10px 16px 0' }}>
-                        <i className="fa-regular fa-clock" style={{ marginRight: 6 }} />
-                        {t(`list.sortHint.${sort}`)}
+                {sortHint && (
+                    <div className="dc-small dc-muted dc-sort-hint">
+                        <i className={sort.endsWith('_eta') ? 'fa-regular fa-clock' : 'fa-solid fa-arrow-down-short-wide'} />
+                        <span>{sortHint}</span>
                     </div>
                 )}
                 <div style={{ marginTop: 12 }}>
@@ -186,16 +296,21 @@ export default function CustomsTicketsList() {
                     )}
                     {result && result.data.length > 0 && (
                         <div style={{ overflowX: 'auto' }}>
-                            <table className="dc-table">
+                            <table className="dc-table dc-list-table">
                                 <thead>
                                     <tr>
-                                        <th>{t('list.col.reference')}</th>
-                                        {IS_ADMIN && <th>{t('list.col.client')}</th>}
+                                        <th>
+                                            {sortBtn(t('list.col.reference'), 'newest', 'oldest', true)}
+                                            {IS_ADMIN && <span className="dc-th-sep">· {t('list.col.client')}</span>}
+                                        </th>
                                         <th>{t('list.col.containers')}</th>
-                                        <th>{t('list.col.blccn')}</th>
-                                        <th>{t('list.col.eta')}</th>
-                                        <th>{t('list.col.stage')}</th>
-                                        <th>{t('list.col.cbsa')}</th>
+                                        <th>{sortBtn(t('list.col.eta'), 'port_eta')}</th>
+                                        <th>{sortBtn(t('list.col.stage'), 'stage', 'stage_desc')}</th>
+                                        <th>
+                                            {sortBtn(t('list.col.cbsa'), 'cbsa', 'cbsa_desc')}
+                                            <span className="dc-th-sep">·</span>
+                                            {sortBtn(t('list.col.cad'), 'cad', 'cad_desc')}
+                                        </th>
                                         {IS_ADMIN && <th>{t('list.col.assignee')}</th>}
                                     </tr>
                                 </thead>
@@ -203,41 +318,46 @@ export default function CustomsTicketsList() {
                                     {result.data.map((row) => (
                                         <tr key={row.main_id} className="clickable" onClick={() => open(row)}>
                                             <td className="dc-td-head" data-label={t('list.col.reference')}>
-                                                <div className="dc-strong">
-                                                    {row.transport_mode && <i className={`${TRANSPORT_ICONS[row.transport_mode]} dc-muted`} title={t(`transport.${row.transport_mode}`)} style={{ marginRight: 8 }} />}
-                                                    {row.reference_number}
-                                                </div>
-                                                <div className="dc-small dc-muted">{formatDate(row.create_date)}</div>
-                                            </td>
-                                            {IS_ADMIN && (
-                                                <td data-label={t('list.col.client')}>
-                                                    <div>{row.company_name || row.client_name}</div>
-                                                    {row.importer_name && row.importer_name !== (row.company_name || row.client_name) && (
-                                                        <div className="dc-small dc-muted">{row.importer_name}</div>
+                                                <div>
+                                                    <div className="dc-strong">
+                                                        {row.transport_mode && <i className={`${TRANSPORT_ICONS[row.transport_mode]} dc-muted`} title={t(`transport.${row.transport_mode}`)} style={{ marginRight: 8 }} />}
+                                                        {row.reference_number}
+                                                    </div>
+                                                    {IS_ADMIN && (
+                                                        <div className="dc-list-client">
+                                                            {row.company_name || row.client_name}
+                                                            {row.importer_name && row.importer_name !== (row.company_name || row.client_name) && (
+                                                                <span className="dc-muted"> · {row.importer_name}</span>
+                                                            )}
+                                                        </div>
                                                     )}
-                                                </td>
-                                            )}
-                                            <td data-label={t('list.col.containers')}>
-                                                <span className="dc-mono">{row.container_number || '—'}</span>
-                                                {row.container_count > 1 && <span className="dc-small dc-muted"> {t('list.more', { count: row.container_count - 1 })}</span>}
+                                                </div>
+                                                <div className="dc-small dc-muted dc-nowrap">{formatDate(row.create_date)}</div>
                                             </td>
-                                            <td data-label={t('list.col.blccnShort')}>
-                                                <div className="dc-mono">{row.bill_of_lading || '—'}</div>
-                                                {row.cargo_control_number && <div className="dc-small dc-muted dc-mono">{row.cargo_control_number}</div>}
+                                            <td data-label={t('list.col.containers')}>
+                                                <div>
+                                                    <div>
+                                                        <span className="dc-mono">{row.container_number || '—'}</span>
+                                                        {row.container_count > 1 && <span className="dc-small dc-muted"> {t('list.more', { count: row.container_count - 1 })}</span>}
+                                                    </div>
+                                                    {row.bill_of_lading && (
+                                                        <div className="dc-small dc-muted" title={row.cargo_control_number ? `${t('list.col.blccnShort')}: ${row.bill_of_lading} · ${row.cargo_control_number}` : undefined}>
+                                                            {t('list.bl')} <span className="dc-mono">{row.bill_of_lading}</span>
+                                                        </div>
+                                                    )}
+                                                </div>
                                             </td>
                                             <td data-label={t('list.col.eta')}><EtaCell row={row} sort={sort} t={t} /></td>
                                             <td data-label={t('list.col.stage')}>
                                                 <StageBadge stage={row.stage} label={row.stage_label} />
                                                 {row.client_replied && <div style={{ marginTop: 4 }}><Badge tone="violet" plain><i className="fa-regular fa-comment-dots" /> {t('details.clientReplied')}</Badge></div>}
-                                                {row.cad_to_confirm && (
-                                                    <div style={{ marginTop: 4 }}>
-                                                        {IS_ADMIN
-                                                            ? <Badge tone="gray" plain><i className="fa-regular fa-hourglass-half" /> {t('list.cadSent')}</Badge>
-                                                            : <Badge tone="amber"><i className="fa-solid fa-file-signature" /> {t('list.cadToConfirm')}</Badge>}
-                                                    </div>
-                                                )}
                                             </td>
-                                            <td data-label={t('list.col.cbsa')}><CbsaBadge code={row.cb_status} label={row.cb_status_label} /></td>
+                                            <td data-label={t('list.col.cbsaCad')}>
+                                                <div className="dc-list-status">
+                                                    <CbsaCell row={row} t={t} />
+                                                    <CadCell row={row} t={t} />
+                                                </div>
+                                            </td>
                                             {IS_ADMIN && (
                                                 <td data-label={t('list.col.assignee')}>
                                                     <AssigneePicker

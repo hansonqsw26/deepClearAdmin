@@ -127,3 +127,11 @@
 [data-theme-version="dark"] .dl-page .dc-lang > i,
 [data-theme-version="dark"] .dl-page .dc-lang button { color: #4b5563; }
 [data-theme-version="dark"] .dl-page .dc-lang button.active { background: #fff; color: #1d8f85; box-shadow: 0 1px 2px rgba(16, 24, 40, .12); }
+
+/* Password eye, pickers, confirm box, My account */
+[data-theme-version="dark"] .dc-seg { background: var(--dc-surface-2); }
+[data-theme-version="dark"] .dc-seg button.active { background: #2e2e42; color: var(--dc-primary-strong); box-shadow: none; }
+[data-theme-version="dark"] .dc-modal-back { background: rgba(0, 0, 0, .6); }
+[data-theme-version="dark"] .dc-modal { border: 1px solid var(--dc-line); }
+[data-theme-version="dark"] .dc-btn-danger-solid { background: #c2410c; }
+[data-theme-version="dark"] .dc-td-actions .dc-btn { border-color: #3a3a52; }

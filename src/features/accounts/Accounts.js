@@ -11,7 +11,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, Card, EmptyState, Field, Page, Spinner, formatDate, timeAgo, useDebounced, useToast } from '../../ui/components';
+import { Badge, Button, Card, EmptyState, Field, Page, Spinner, formatDate, timeAgo, useConfirm, useDebounced, useToast } from '../../ui/components';
 import { call } from '../customsTickets/customs.api';
 import { ImportersPanel } from '../customsTickets/Importers';
 
@@ -111,10 +111,13 @@ function useAccountList(path) {
 function useRowActions({ kind, idKey, nameOf, onCreds, reload }) {
     const { t } = useTranslation();
     const toast = useToast();
+    const [confirm, confirmBox] = useConfirm();
     const toggle = async (row) => {
         const name = nameOf(row);
-        // eslint-disable-next-line no-alert
-        if (row.active && !window.confirm(t('accounts.confirmOff', { name }))) return;
+        if (row.active && !(await confirm({
+            title: t('accounts.confirmOffTitle', { name }), body: t('accounts.confirmOff', { name }),
+            ok: t('accounts.turnOff'), icon: 'fa-solid fa-power-off', danger: true,
+        }))) return;
         try {
             await call(kind === 'client' ? '/setClientActive' : '/setStaffActive', { [idKey]: row[idKey], active: !row.active });
             toast.success(t(row.active ? 'accounts.turnedOff' : 'accounts.turnedOn', { name }));
@@ -125,8 +128,10 @@ function useRowActions({ kind, idKey, nameOf, onCreds, reload }) {
     };
     const reset = async (row) => {
         const name = nameOf(row);
-        // eslint-disable-next-line no-alert
-        if (!window.confirm(t('accounts.confirmReset', { name }))) return;
+        if (!(await confirm({
+            title: t('accounts.confirmResetTitle', { name }), body: t('accounts.confirmReset', { name }),
+            ok: t('accounts.reset'), icon: 'fa-solid fa-key',
+        }))) return;
         try {
             const r = await call(kind === 'client' ? '/resetClientPassword' : '/resetStaffPassword', { [idKey]: row[idKey] });
             onCreds(row, r.temp_password);
@@ -135,19 +140,23 @@ function useRowActions({ kind, idKey, nameOf, onCreds, reload }) {
             toast.error(e.message);
         }
     };
-    return { toggle, reset };
+    return { toggle, reset, confirmBox };
 }
 
 function RowActions({ row, onEdit, onReset, onToggle, canToggle = true }) {
     const { t } = useTranslation();
+    const btn = (icon, label, onClick) => (
+        <Button variant="ghost" size="sm" icon={icon} onClick={onClick} title={label} aria-label={label}>
+            <span className="dc-btn-label">{label}</span>
+        </Button>
+    );
     return (
         <span className="dc-icon-actions" style={{ gap: 0 }} onClick={(e) => e.stopPropagation()} role="presentation">
-            <Button variant="ghost" size="sm" icon="fa-solid fa-pen" onClick={() => onEdit(row)} title={t('accounts.edit')} aria-label={t('accounts.edit')} />
-            {row.active && <Button variant="ghost" size="sm" icon="fa-solid fa-key" onClick={() => onReset(row)} title={t('accounts.reset')} aria-label={t('accounts.reset')} />}
-            {canToggle && (
-                <Button variant="ghost" size="sm" icon={row.active ? 'fa-solid fa-power-off' : 'fa-solid fa-rotate-left'} onClick={() => onToggle(row)}
-                    title={row.active ? t('accounts.turnOff') : t('accounts.turnOn')} aria-label={row.active ? t('accounts.turnOff') : t('accounts.turnOn')} />
-            )}
+            {btn('fa-solid fa-pen', t('accounts.edit'), () => onEdit(row))}
+            {row.active && btn('fa-solid fa-key', t('accounts.reset'), () => onReset(row))}
+            {canToggle && (row.active
+                ? btn('fa-solid fa-power-off', t('accounts.turnOff'), () => onToggle(row))
+                : btn('fa-solid fa-rotate-left', t('accounts.turnOn'), () => onToggle(row)))}
         </span>
     );
 }
@@ -229,6 +238,7 @@ export function ClientAccounts() {
             subtitle={t('accounts.clientsSub')}
             actions={f.editing === null && <Button icon="fa-solid fa-plus" onClick={() => { setCreds(null); f.open(null); }}>{t('accounts.newClient')}</Button>}
         >
+            {actions.confirmBox}
             {creds && <Credentials creds={creds} onClose={() => setCreds(null)} />}
 
             {f.editing !== null && (
@@ -313,26 +323,28 @@ export function ClientAccounts() {
                                                 </div>
                                             </td>
                                             <td data-label={t('accounts.colContact')}>
-                                                <div>{r.contact_name || <span className="dc-muted">—</span>}</div>
-                                                {r.email && <div className="dc-small dc-muted">{r.email}</div>}
-                                                {r.phone && <div className="dc-small dc-muted">{r.phone}</div>}
+                                                <div>
+                                                    <div>{r.contact_name || <span className="dc-muted">—</span>}</div>
+                                                    {r.email && <div className="dc-small dc-muted">{r.email}</div>}
+                                                    {r.phone && <div className="dc-small dc-muted">{r.phone}</div>}
+                                                </div>
                                             </td>
                                             <td data-label={t('accounts.colImporters')}>
                                                 {r.importer_count === 0 ? <Badge tone="gray" plain>{t('accounts.noImporter')}</Badge> : (
-                                                    <>
+                                                    <div>
                                                         <div className="dc-small">{t('accounts.importerCount', { count: r.importer_count })}</div>
                                                         <div style={{ marginTop: 4 }}>
                                                             {r.poa_issues > 0
                                                                 ? <Badge tone="red">{t('accounts.poaIssues', { count: r.poa_issues })}</Badge>
                                                                 : <Badge tone="green" plain>{t('accounts.poaOk')}</Badge>}
                                                         </div>
-                                                    </>
+                                                    </div>
                                                 )}
                                             </td>
                                             <td data-label={t('accounts.colOpen')}>{r.open_shipments || <span className="dc-muted">0</span>}</td>
                                             <td data-label={t('accounts.colLastSignIn')}><LastSignIn row={r} /></td>
                                             <td data-label={t('accounts.colStatus')}><StatusBadge row={r} /></td>
-                                            <td data-label="" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                            <td data-label="" className="dc-td-actions" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                                                 <RowActions row={r} onEdit={(row) => { setCreds(null); f.open(row, pickClient); }} onReset={actions.reset} onToggle={actions.toggle} />
                                             </td>
                                         </tr>
@@ -399,6 +411,7 @@ export function StaffAccounts() {
             subtitle={t('accounts.staffSub')}
             actions={f.editing === null && <Button icon="fa-solid fa-plus" onClick={() => { setCreds(null); f.open(null); }}>{t('accounts.newStaff')}</Button>}
         >
+            {actions.confirmBox}
             {creds && <Credentials creds={creds} onClose={() => setCreds(null)} />}
 
             {f.editing !== null && (
@@ -463,12 +476,14 @@ export function StaffAccounts() {
                                                     {r.role === 'ops' ? <Badge tone="gray">{t('accounts.roleOps')}</Badge> : <Badge tone="teal">{t('accounts.roleFull')}</Badge>}
                                                 </td>
                                                 <td data-label={t('accounts.colContact')}>
-                                                    <div>{r.email || <span className="dc-muted">—</span>}</div>
-                                                    {r.phone && <div className="dc-small dc-muted">{r.phone}</div>}
+                                                    <div>
+                                                        <div>{r.email || <span className="dc-muted">—</span>}</div>
+                                                        {r.phone && <div className="dc-small dc-muted">{r.phone}</div>}
+                                                    </div>
                                                 </td>
                                                 <td data-label={t('accounts.colLastSignIn')}><LastSignIn row={r} /></td>
                                                 <td data-label={t('accounts.colStatus')}><StatusBadge row={r} /></td>
-                                                <td data-label="" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                                <td data-label="" className="dc-td-actions" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                                                     <RowActions row={r} canToggle={!mine} onEdit={(row) => { setCreds(null); f.open(row, pickStaff); }} onReset={actions.reset} onToggle={actions.toggle} />
                                                 </td>
                                             </tr>

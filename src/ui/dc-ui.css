@@ -313,3 +313,63 @@
 .dc-cad-banner .dc-strong { font-size: 15px; color: var(--dc-ink); margin-bottom: 2px; }
 .dc-cad-banner .dc-small { color: var(--dc-ink-2); }
 .dc-cad-banner .dc-actions { margin: 0; }
+
+/* Password box with a show / hide eye */
+.dc-pw { position: relative; }
+.dc-pw .dc-input { padding-right: 46px; }
+.dc-pw-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 38px; height: 34px; border: 0; background: transparent; color: var(--dc-muted); border-radius: 8px; cursor: pointer; }
+.dc-pw-eye:hover { color: var(--dc-primary-strong); background: var(--dc-gray-soft); }
+
+/* A live checklist under a new password */
+.dc-checklist { list-style: none; padding: 0; margin: 2px 0 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--dc-muted); }
+.dc-checklist li { display: flex; gap: 8px; align-items: center; }
+.dc-checklist li i { width: 16px; text-align: center; }
+.dc-checklist li.ok { color: var(--dc-green); }
+
+/* Pick one of a few options (language, light / dark) */
+.dc-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px; background: var(--dc-gray-soft); }
+.dc-seg button { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 16px; border: 0; border-radius: 9px; background: transparent; color: var(--dc-ink-2); font-size: 14px; font-weight: 500; cursor: pointer; }
+.dc-seg button.active { background: var(--dc-surface); color: var(--dc-primary-strong); box-shadow: 0 1px 2px rgba(16, 24, 40, .12); }
+
+/* "Are you sure?" box */
+.dc-modal-back { position: fixed; inset: 0; z-index: 2100; background: rgba(15, 23, 42, .45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.dc-modal { width: 100%; max-width: 440px; background: var(--dc-surface); color: var(--dc-ink); border-radius: var(--dc-radius); padding: 22px 22px 18px; box-shadow: 0 20px 40px rgba(0, 0, 0, .25); animation: dc-pop .15s ease-out; }
+.dc-modal h3 { font-size: 17px; font-weight: 600; margin: 0 0 8px; color: var(--dc-ink); }
+.dc-modal p { margin: 0 0 18px; color: var(--dc-ink-2); font-size: 14px; line-height: 1.5; }
+.dc-btn-danger-solid { background: var(--dc-red); color: #fff; }
+.dc-btn-danger-solid:hover:not(:disabled) { background: #9a3412; color: #fff; }
+@media (max-width: 600px) { .dc-modal .dc-actions .dc-btn { flex: 1 1 0; } }
+
+/* My account */
+.dc-acct-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.dc-acct-avatar { width: 56px; height: 56px; border-radius: 50%; background: var(--dc-primary-soft); color: var(--dc-primary-strong); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 20px; flex-shrink: 0; }
+.dc-acct-name { font-size: 18px; font-weight: 600; color: var(--dc-ink); }
+.dc-acct-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 4px; font-size: 13px; color: var(--dc-muted); align-items: center; }
+.dc-acct-head .dc-actions { margin-left: auto; }
+.dc-acct-row { display: flex; justify-content: space-between; align-items: center; gap: 12px 20px; flex-wrap: wrap; padding: 14px 0; border-bottom: 1px solid var(--dc-line); }
+.dc-acct-row:first-child { padding-top: 0; }
+.dc-acct-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.dc-acct-row-label { font-weight: 500; color: var(--dc-ink); }
+.dc-acct-row-label .dc-small { font-weight: 400; color: var(--dc-muted); margin-top: 2px; max-width: 460px; }
+.dc-acct-fixed { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0 0 16px; padding: 12px 14px; border-radius: var(--dc-radius-sm); background: var(--dc-surface-2); font-size: 13px; }
+.dc-acct-fixed dt { color: var(--dc-muted); font-weight: 400; }
+.dc-acct-fixed dd { margin: 0; color: var(--dc-ink); word-break: break-word; }
+@media (max-width: 600px) {
+  .dc-acct-head .dc-actions { margin-left: 0; width: 100%; }
+  .dc-acct-head .dc-actions .dc-btn { flex: 1 1 0; }
+  .dc-acct-fixed { grid-template-columns: 1fr; gap: 2px; }
+  .dc-acct-fixed dd { margin-bottom: 8px; }
+  .dc-seg { display: flex; width: 100%; }
+  .dc-seg button { flex: 1 1 0; justify-content: center; }
+  .dc-acct-form .dc-input { font-size: 16px; }
+}
+
+/* Accounts list: action buttons say what they do on phones */
+.dc-btn-label { display: none; }
+@media (max-width: 760px) {
+  .dc-table td.dc-td-actions { justify-content: flex-end; padding-top: 10px; }
+  .dc-table td.dc-td-actions::before { display: none; }
+  .dc-td-actions .dc-icon-actions { flex-wrap: wrap; gap: 6px !important; justify-content: flex-end; }
+  .dc-td-actions .dc-btn { border: 1px solid var(--dc-line); }
+  .dc-btn-label { display: inline; }
+}

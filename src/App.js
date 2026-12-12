@@ -7,6 +7,7 @@ import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { checkAutoLogin } from './services/AuthService';
 import { isAuthenticated } from './store/selectors/AuthSelectors';
+import EnvironmentBadge from './ui/EnvironmentBadge';
 
 import './vendor/swiper/css/swiper-bundle.min.css';
 import './vendor/bootstrap-select/dist/css/bootstrap-select.min.css';
@@ -41,6 +42,7 @@ function App() {
 
     return (
         <div className="vh-100">
+            <EnvironmentBadge />
             <Suspense fallback={<Preloader />}>
                 <Routes>
                     {loggedIn && mustChange ? (

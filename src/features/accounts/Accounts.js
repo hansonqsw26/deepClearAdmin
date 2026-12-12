@@ -14,9 +14,8 @@ import { useTranslation } from 'react-i18next';
 import { Badge, Button, Card, EmptyState, Field, Page, Spinner, formatDate, timeAgo, useDebounced, useToast } from '../../ui/components';
 import { call } from '../customsTickets/customs.api';
 import { ImportersPanel } from '../customsTickets/Importers';
+import { ADMIN_PORTAL_URL, CLIENT_PORTAL_URL } from '../../config/env';
 
-const CLIENT_PORTAL_URL = process.env.REACT_APP_CLIENT_PORTAL_URL || 'https://client.deepclear.ca';
-const ADMIN_PORTAL_URL = process.env.REACT_APP_ADMIN_PORTAL_URL || 'https://admin.deepclear.ca';
 
 const EMPTY_CLIENT = { company_name: '', client_name: '', importer_bn: '', contact_name: '', email: '', phone: '', address: '', preferred_lang: 'en', notes: '' };
 const EMPTY_STAFF = { full_name: '', admin_name: '', role: 'full', email: '', phone: '' };

@@ -29,7 +29,7 @@ const QuoteList = lazy(() => import("../features/quotes/QuoteList/QuoteList"));
 const CreateQuote = lazy(() => import("../features/quotes/CreateQuote/CreateQuote"));
 const ClientAccounts = lazy(() => import("../features/accounts/Accounts").then((m) => ({ default: m.ClientAccounts })));
 const StaffAccounts = lazy(() => import("../features/accounts/Accounts").then((m) => ({ default: m.StaffAccounts })));
-const SetPassword = lazy(() => import("../features/auth/SetPassword"));
+const MyAccount = lazy(() => import("../features/auth/MyAccount"));
 const CreateTruckTicket = lazy(() => import("../features/truckTickets/CreateTruckTicket"));
 const TicketsList = lazy(() => import("../features/truckTickets/TicketsList"));
 const TicketDetails = lazy(() => import("../features/truckTickets/TicketDetails"));
@@ -50,7 +50,8 @@ export const appRoutes = [
   // Accounts
   { url: "client-accounts", component: <ClientAccounts /> },
   { url: "staff-accounts", component: <StaffAccounts /> },
-  { url: "change-password", component: <SetPassword /> },
+  { url: "account", component: <MyAccount /> },
+  { url: "change-password", component: <MyAccount focus="password" /> },
   // old links
   { url: "create-client-account", component: <Navigate to="/client-accounts?new=1" replace /> },
   { url: "create-admin-account", component: <Navigate to="/staff-accounts?new=1" replace /> },

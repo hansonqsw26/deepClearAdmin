@@ -26,7 +26,8 @@ const PAGE_TITLES = {
   "create-quote": "Quotes",
   "client-accounts": "Accounts",
   "staff-accounts": "Accounts",
-  "change-password": "Accounts",
+  "account": "My account",
+  "change-password": "My account",
 };
 
 const Header = ({ onNote }) => {

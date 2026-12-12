@@ -331,6 +331,12 @@ export default function CustomsTicketsList() {
                                                             )}
                                                         </div>
                                                     )}
+                                                    {IS_ADMIN && row.note && (
+                                                        <div className="dc-list-note" title={row.note} data-testid="list-note">
+                                                            <i className="fa-regular fa-note-sticky" aria-label={t('details.note')} />
+                                                            <span>{row.note}</span>
+                                                        </div>
+                                                    )}
                                                 </div>
                                                 <div className="dc-small dc-muted dc-nowrap">{formatDate(row.create_date)}</div>
                                             </td>

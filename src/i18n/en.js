@@ -484,7 +484,10 @@ const en = {
         documents: 'Documents',
         documentsSub: 'Attach what you have. You can add more later.',
         dropOne: 'Drop file or click',
-        notes: 'Notes for the broker',
+        notes: 'Note for DeepClear',
+        notesSub: 'Deadlines, permits, special handling. Our team sees it at the top of your file.',
+        notesAdmin: 'Note on this file',
+        notesAdminSub: 'Shown at the top of the file. The client sees it too.',
         notesPlaceholder: 'Anything we should know: deadlines, permits, special handling…',
         missing: 'Still missing: {{list}}. You can submit now and upload them later.',
         submit: 'Submit shipment',
@@ -516,6 +519,9 @@ const en = {
     },
 
     details: {
+        note: 'Note',
+        noteFromClient: 'Note from the client',
+        noteOnFile: 'Note on this file',
         moreEmpty: '{{count}} more fields not filled in yet.',
         addDetails: 'Add details',
         releaseMissing: 'Still open before release: {{list}}.',

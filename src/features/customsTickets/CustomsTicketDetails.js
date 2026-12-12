@@ -244,6 +244,7 @@ export default function CustomsTicketDetails() {
                         </>
                     )}
                 </StageStepper>
+                {IS_ADMIN && ticket.note && <FileNote note={ticket.note} timeline={timeline} onEdit={data.can_edit ? () => { setEditSignal((n) => n + 1); jump('dc-shipment'); } : null} />}
                 {IS_ADMIN && (
                     <div className="dc-assign-row">
                         <span className="dc-small dc-muted"><i className="fa-regular fa-user" style={{ marginRight: 6 }} />{t('assign.label')}</span>
@@ -337,6 +338,27 @@ export default function CustomsTicketDetails() {
     );
 }
 
+/* ---------------------------------------------------------------- note */
+
+/**
+ * Staff: the note left on the file, shown at the top so it is not missed.
+ * Titled "from the client" when the client opened the file (the note is then theirs).
+ */
+function FileNote({ note, timeline, onEdit }) {
+    const { t } = useTranslation();
+    const fromClient = timeline.some((e) => e.event_type === 'created' && e.actor_role === 'client');
+    return (
+        <div className="dc-file-note" data-testid="file-note">
+            <i className="fa-regular fa-note-sticky dc-file-note-icon" />
+            <div style={{ flex: '1 1 auto', minWidth: 0 }}>
+                <div className="dc-strong dc-small">{fromClient ? t('details.noteFromClient') : t('details.noteOnFile')}</div>
+                <div className="dc-file-note-text">{note}</div>
+            </div>
+            {onEdit && <button type="button" className="dc-link dc-small" onClick={onEdit}>{t('common.edit')}</button>}
+        </div>
+    );
+}
+
 /* ---------------------------------------------------------------- shipment */
 
 /** Shown even when empty, so it is clear they are still to come. Other fields only show once filled in. */
@@ -403,7 +425,7 @@ function ShipmentCard({ shipment, ticket, canEdit, options, onSaved, editSignal 
                             <dd className={opt.upper ? 'dc-mono' : ''}>{fmt(k, shipment[k], opt)}</dd>
                         </div>
                     ))}
-                    {ticket.note && (
+                    {!IS_ADMIN && ticket.note && (
                         <div style={{ gridColumn: '1 / -1' }}>
                             <dt>{t('field.notes')}</dt>
                             <dd style={{ whiteSpace: 'pre-wrap' }}>{ticket.note}</dd>
@@ -443,7 +465,7 @@ function ShipmentCard({ shipment, ticket, canEdit, options, onSaved, editSignal 
                     onChange={(e) => setForm((f) => ({ ...f, transport_mode: e.target.value }))}
                     options={options.transport_modes.map((m) => ({ value: m, label: TRANSPORT_LABELS[m] }))} />
                 {SHIPMENT_FIELDS.filter(([k, , opt]) => !(opt && opt.onlyIfSet && !shipment[k])).map(([k, label, opt]) => input(k, label, opt))}
-                <Field label={t('field.notes')} name="note" as="textarea" rows={2} className="dc-span-all" value={note} onChange={(e) => setNote(e.target.value)} />
+                <Field label={t('field.notes')} name="note" as="textarea" rows={3} maxLength={2000} className="dc-span-all" value={note} error={errors.note} onChange={(e) => setNote(e.target.value)} />
             </div>
             <div className="dc-actions end" style={{ marginTop: 16 }}>
                 <Button variant="ghost" onClick={() => setEditing(false)}>{t('common.cancel')}</Button>

@@ -482,7 +482,10 @@ const zh = {
         documents: '单证',
         documentsSub: '上传已有的单证，之后还可以补充。',
         dropOne: '拖入文件或点击选择',
-        notes: '给报关行的备注',
+        notes: '给 DeepClear 的备注',
+        notesSub: '截止日期、许可证、特殊处理等。我们的团队会在清关单顶部看到。',
+        notesAdmin: '清关单备注',
+        notesAdminSub: '显示在清关单顶部，客户也能看到。',
         notesPlaceholder: '需要我们注意的事项：截止日期、许可证、特殊处理…',
         missing: '尚缺：{{list}}。您可以现在提交，之后再上传。',
         submit: '提交货运',
@@ -514,6 +517,9 @@ const zh = {
     },
 
     details: {
+        note: '备注',
+        noteFromClient: '客户备注',
+        noteOnFile: '清关单备注',
         moreEmpty: '还有 {{count}} 项未填写。',
         addDetails: '添加信息',
         releaseMissing: '申请放行前尚缺：{{list}}。',

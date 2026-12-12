@@ -297,7 +297,7 @@ export default function CreateCustomsTicket() {
             setProgress(t('create.creating'));
             const numbers = iso ? containerNumbers : [unit.trim()];
             const body = {
-                note: note || undefined,
+                note: note.trim() || undefined,
                 shipment: { ...shipment, importer_id: importers && importers.length ? (importerId ? Number(importerId) : null) : undefined },
                 containers: numbers.map((n) => ({
                     container_number: n,
@@ -522,8 +522,11 @@ export default function CreateCustomsTicket() {
                             })}
                         </Card>
 
-                        <Card title={t('create.notes')}>
-                            <Field name="note" as="textarea" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('create.notesPlaceholder')} />
+                        <Card title={<><i className="fa-regular fa-note-sticky dc-note-icon" /> {IS_ADMIN ? t('create.notesAdmin') : t('create.notes')}</>}
+                            sub={IS_ADMIN ? t('create.notesAdminSub') : t('create.notesSub')}>
+                            <Field name="note" as="textarea" rows={3} maxLength={2000} value={note} error={errors.note}
+                                aria-label={IS_ADMIN ? t('create.notesAdmin') : t('create.notes')}
+                                onChange={(e) => setNote(e.target.value)} placeholder={t('create.notesPlaceholder')} />
                         </Card>
 
                         <Card>

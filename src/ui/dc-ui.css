@@ -407,3 +407,17 @@
   .dc-td-actions .dc-btn { border: 1px solid var(--dc-line); }
   .dc-btn-label { display: inline; }
 }
+
+/* Note left on a file: a callout at the top of the file for staff, and one line in the list */
+.dc-file-note { display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; padding: 12px 14px; border-radius: var(--dc-radius-sm); background: var(--dc-amber-soft); border-left: 4px solid var(--dc-amber); }
+.dc-file-note-icon { color: var(--dc-amber); font-size: 18px; margin-top: 2px; }
+.dc-file-note .dc-strong { color: var(--dc-amber); margin-bottom: 2px; }
+.dc-file-note-text { color: var(--dc-ink); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.dc-file-note .dc-link { flex: 0 0 auto; }
+.dc-list-note { display: flex; gap: 6px; align-items: baseline; margin-top: 4px; max-width: 240px; font-size: 12px; color: var(--dc-amber); }
+.dc-list-note span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.dc-note-icon { color: var(--dc-amber); margin-right: 4px; }
+@media (max-width: 760px) {
+  .dc-list-note { max-width: 100%; }
+  .dc-list-table td.dc-td-head > div:first-child { flex: 1 1 auto; min-width: 0; text-align: left; }
+}

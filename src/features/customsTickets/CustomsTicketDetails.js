@@ -836,6 +836,8 @@ function useEtaRefresh(ticket, onSaved) {
             const connected = r.sources && (r.sources.carriers.length + r.sources.railways.length) > 0;
             if (!connected) toast.error(t('details.etasNoSource'));
             else if (r.changed) toast.success(t('details.etasRefreshed', { count: r.changed }));
+            // A note means something got no date (still being looked up, a source failed): say so, not "up to date".
+            else if (r.notes && r.notes.length) toast.success(t('details.etasNoChangeNote', { note: r.notes.join(' ') }));
             else toast.success(t('details.etasNoChange'));
             onSaved();
         } catch (e) {
